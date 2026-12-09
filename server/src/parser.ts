@@ -639,18 +639,6 @@ export class LamaParser extends CstParser {
     this.OR([
       {
         ALT: () => {
-          this.CONSUME1(Tokens.Dot);
-          this.CONSUME(Tokens.Length);
-        }
-      },
-      {
-        ALT: () => {
-          this.CONSUME2(Tokens.Dot);
-          this.CONSUME(Tokens.String);
-        }
-      },
-      {
-        ALT: () => {
           this.SUBRULE1(this.postfixCall);
         }
       },

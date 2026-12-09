@@ -423,11 +423,9 @@ export interface PostfixCstNode extends CstNode {
 }
 
 export type PostfixCstChildren = {
-  Dot?: (IToken)[];
-  Length?: IToken[];
-  String?: IToken[];
   postfixCall?: (PostfixCallCstNode)[];
   postfixIndex?: PostfixIndexCstNode[];
+  Dot?: IToken[];
   LIdentifier?: IToken[];
 };
 

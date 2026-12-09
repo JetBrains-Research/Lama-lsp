@@ -693,13 +693,7 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
   }
 
   postfix(ctx: PostfixCstChildren) {
-    if(ctx.Length) {
-      return F.st('.length');
-    }
-    else if(ctx.String) {
-      return F.st('.string');
-    }
-    else if(ctx.postfixCall && !ctx.LIdentifier) {
+    if(ctx.postfixCall && !ctx.LIdentifier) {
       return this.visit(ctx.postfixCall[0]);
     }
     else if(ctx.postfixIndex) {

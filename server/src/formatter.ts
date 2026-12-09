@@ -409,13 +409,7 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
   }
 
   postfix(ctx: PostfixCstChildren, indent: string) {
-    if(ctx.Length) {
-      return ".length";
-    }
-    else if(ctx.String) {
-      return ".string";
-    }
-    else if(ctx.postfixCall && !ctx.LIdentifier) {
+    if(ctx.postfixCall && !ctx.LIdentifier) {
       return this.visit(ctx.postfixCall[0], indent);
     }
     else if(ctx.postfixIndex) {
