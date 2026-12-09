@@ -144,6 +144,9 @@ export function collectNames(path: string, symbolTables: SymbolTables, scope?: S
 export function findScopeInFile(token: any): Scope | undefined {
     const name = token.image;
     let scope = token.scope;
+    if (scope === undefined) {
+        return undefined; // a token which the definition visitor did not reach in a tree left incomplete by error recovery
+    }
     while (scope.parent !== undefined) {
         if (scope.has(name)) {
             return scope;

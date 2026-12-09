@@ -34,6 +34,9 @@ export class ReferenceVisitor extends LamaVisitorWithDefaults {
 		if(tokens) {
 			for(let i = 0; i < tokens.length; i++) {
 				const token = tokens[i];
+				if(token.isInsertedInRecovery) {
+					continue; // a token which error recovery inserted is not in the text
+				}
 				const range = Range.create(
 					Position.create(token.startLine - 1, token.startColumn - 1),
 					Position.create(token.endLine - 1, token.endColumn)
@@ -49,6 +52,9 @@ export class ReferenceVisitor extends LamaVisitorWithDefaults {
 		if(tokens) {
 			for(let i = 0; i < tokens.length; i++) {
 				const token = tokens[i];
+				if(token.isInsertedInRecovery) {
+					continue; // a token which error recovery inserted is not in the text
+				}
 				const range = Range.create(
 					Position.create(token.startLine - 1, token.startColumn - 1),
 					Position.create(token.endLine - 1, token.endColumn)
