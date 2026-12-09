@@ -44,7 +44,7 @@ let hasWorkspaceFolderCapability = false;
 let hasDiagnosticRelatedInformationCapability = false;
 
 const symbolTables = new SymbolTables();
-const LAMA_DEFAULTS: Set<string> = new Set(['+', '-', '*', '/', ':=', ':', '!!', '&&', '==', '!=', '<=', '<', '>=', '>', '%']);
+const LAMA_DEFAULTS: Set<string> = new Set(['+', '-', '*', '/', ':=', ':', '!!', '&&', '=', '==', '!=', '<=', '<', '>=', '>', '%']);
 let LAMA_STD: Set<string>;
 let LAMA_STD_DICT: LocationDictionary = {};
 

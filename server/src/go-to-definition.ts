@@ -2,6 +2,7 @@
 import { SymbolTable, SymbolTables } from './SymbolTable';
 import { DefaultScope as Scope, SymbolClass } from './Scope';
 import { CstNode, IToken } from 'chevrotain';
+import Tokens from './lexer';
 import { LamaParser } from './parser';
 import { DefinitionVisitor } from './def_visitor';
 import { ReferenceVisitor } from './ref_visitor';
@@ -45,7 +46,7 @@ export function setSymbolTable(symbolTables: SymbolTables, filePath: string, inp
         }
 
         const symbolTable = new SymbolTable(publicScope);
-        symbolTable.imports = initNode.children.UIdentifier?.map((element) => (element as IToken).image);
+        symbolTable.imports = unitImports(initNode, parser.lexingResult?.tokens);
 
         symbolTables.updateLexResult(filePath, parser.lexingResult);
         symbolTables.updatePT(filePath, initNode);
@@ -65,13 +66,25 @@ export function setParseTree(symbolTables: SymbolTables, filePath: string, input
 
         const publicScope = new Scope();
         const symbolTable = new SymbolTable(publicScope);
-        symbolTable.imports = initNode.children.UIdentifier?.map((element) => (element as IToken).image);
+        symbolTable.imports = unitImports(initNode, parser.lexingResult?.tokens);
 
         symbolTables.updateLexResult(filePath, parser.lexingResult);
         symbolTables.updatePT(filePath, initNode);
         symbolTables.updateST(filePath, symbolTable);
         addImportedBy(symbolTables, filePath);
     }
+}
+
+// The units that a unit imports: those its imports name, and those which "lazy" (Lazy) and "syntax" (Ostap)
+// import implicitly, as the compiler does (Std, which every unit imports, is read from Std.i)
+function unitImports(initNode: CstNode, tokens: IToken[] | undefined): string[] {
+    const imports = initNode.children.UIdentifier?.map((element) => (element as IToken).image) ?? [];
+    for (const [keyword, unit] of [[Tokens.Lazy, 'Lazy'], [Tokens.Syntax, 'Ostap']] as const) {
+        if (!imports.includes(unit) && tokens?.some(token => token.tokenType === keyword)) {
+            imports.push(unit);
+        }
+    }
+    return imports;
 }
 
 export function findDefScope(name: string, path: string, symbolTables: SymbolTables, scope?: Scope): Scope | undefined {

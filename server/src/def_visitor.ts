@@ -307,10 +307,12 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
     this.visit(ctx.expression, dwScope);
   }
 
+  // the definitions of the initialization are visible in the rest of the loop, those of the body in the body only
   forExpression(ctx: ForExpressionCstChildren, scope: Scope) {
     const forScope = new Scope(scope);
+    this.visit(ctx.scopeExpression?.[0], forScope);
     this.visit(ctx.expression, forScope);
-    this.visit(ctx.scopeExpression, forScope);
+    this.visit(ctx.scopeExpression?.[1], new Scope(forScope));
   }
 
   letInExpression(ctx: LetInExpressionCstChildren, scope: Scope) {
