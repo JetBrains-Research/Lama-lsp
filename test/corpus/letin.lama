@@ -1,0 +1,7 @@
+fun f (x) {
+  let [a, b] = x in
+  let c = a + b in
+  c * 2
+}
+write (f ([1, 2]));
+let y = 1 in write (y); write (2)

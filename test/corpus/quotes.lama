@@ -1,0 +1,7 @@
+-- identifiers with quotes
+var x' = 1, x'' = 2, fi' = 3;
+fun f' (a') { a' + 1 }
+fun g (C' (y'), z) { y' + z }
+write (f' (x'') + x' + fi');
+write (g (C' (1), 2));
+case C'' (x') of C'' (q') -> write (q') esac

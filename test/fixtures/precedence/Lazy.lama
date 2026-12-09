@@ -1,0 +1,13 @@
+-- "lazy" and "eta" with an operand in brackets, or alone
+var a = 1, b = 2, x, f = fun (p) {p};
+
+x := lazy (a + b);
+x := (lazy a) + b;
+x := (lazy a) * (lazy b) + a;
+x := lazy a;
+x := lazy -a;
+x := lazy (f (a)) ;
+x := eta (f);
+x := (eta f) (a) + b;
+write (lazy (a * b));
+f ((lazy a) + b, (eta f) (a))

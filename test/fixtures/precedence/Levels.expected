@@ -1,0 +1,32 @@
+-- The built-in levels and associativities
+var a = 1, b = 2, c = 3, d = 4, e = 5, f = 6, x, y, z, s = [1, 2, 3];
+
+(x  :=  ((a  +  (b  *  c))  -  ((d  /  e)  %  f)));
+(x  :=  ((a  -  b)  -  c));
+(x  :=  ((((a  *  b)  /  c)  *  d)  %  e));
+(x  :=  (a  <  (b  +  c)));
+(y  :=  ((a  +  b)  <=  (c  *  d)));
+(z  :=  (((a  ==  b)  &&  (c  !=  d))  !!  (e  >=  f)));
+(z  :=  ((a  !!  b)  !!  ((c  &&  d)  &&  e)));
+(z  :=  ((a  &&  b)  !!  (c  &&  d)));
+(x  :=  (y  :=  (z  :=  (a  +  b))));
+(x  :=  (a  :  (b  :  (c  :  {}))));
+(x  :=  ((a  +  b)  :  ((c  *  d)  :  {})));
+(x  :=  ({a, b}  :  ({}  :  {})));
+(y  :=  (a  =  b));
+(y  :=  ((a  +  b)  =  (c  *  d)));
+(x  :=  ((a  >  b)  &&  (c  >  d)));
+(s[0]  :=  (s[1]  :=  ((a  *  b)  +  c)));
+(z  :=  (((a  +  b))  *  ((c  -  d))));
+(z  :=  (((a  +  b); (c  *  d))  /  e));
+(x  :=  (a  !!  ((b  &&  c))));
+(x  :=  (if (a  >  b) then (a  +  b) else (a  -  b) fi  *  c));
+(x  :=  (case a of 1 -> (b  +  c) | _ -> (b  *  c) esac  +  d));
+(x  :=  ([(a  +  b), (c  *  d)][(a  -  1)]  *  e));
+(x  :=  ({(a  *  b), (c  +  d)}  :  {}));
+(x  :=  (fun (p, q) {(p  +  (q  *  a))} (b, c)  +  d));
+write ((a  +  (b  *  c)));
+write (((a  *  b)  +  c));
+(s[((a  +  b)  -  3)]  :=  (c  *  d));
+(x  :=  Pair ((a  +  b), (c  *  d)));
+(x  :=  (infix + (a, (b  *  c))  +  d))

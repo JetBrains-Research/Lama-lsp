@@ -1,0 +1,7 @@
+var c = ['\n', '\t', '''', 'a', '"', '\'];
+var s = "a""b\n\t\r\\c
+second line";
+(* a (* nested *) comment -- with a dash
+   still a comment *)
+-- (* a line comment, not a block one
+write (c[0] + c[1] + c[2] + c[3] + length (s))

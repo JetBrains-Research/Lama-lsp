@@ -1,0 +1,3 @@
+import List, Fun;
+import Array, Collection, Ref;
+write (size ({1}))

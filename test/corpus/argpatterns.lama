@@ -1,0 +1,16 @@
+fun f ([a, b], C (x), _, {h, t}, y@Z (_), -1, "s", 'c', true, #box, z@#val, (w)) { a + b + x + h + w }
+var g = fun ([a, b]) { a + b }, k = fun (h : _) { h }, m = fun (_, A) { 0 };
+write (g ([1, 2]) + k ({1}) + m (0, A));
+case 1 of
+  -1 -> 0
+| 1 -> 1
+| x@#val -> x
+| [_, x] -> x
+| {} -> 1
+| A (x, y) : t -> 0
+| #fun -> 0
+| #str -> 0
+| #sexp -> 0
+| #array -> 0
+| false -> 0
+esac

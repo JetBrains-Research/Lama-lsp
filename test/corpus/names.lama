@@ -1,0 +1,5 @@
+-- length and string are names, not keywords
+fun length (x) { 7 }
+var string = 5;
+write (length ("abc") + string);
+write ("abc".length)

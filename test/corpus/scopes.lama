@@ -1,0 +1,11 @@
+public x = 1, y;
+public fun pf () { x }
+var z = (var w = 2; w + 1);
+fun outer () {
+  fun inner () { 1 }
+  var q = inner ();
+  q
+}
+write ((var u = 1; u));
+write (if true then var v = 1; v elif false then 2 else var v = 3; v fi);
+write (outer () + z)

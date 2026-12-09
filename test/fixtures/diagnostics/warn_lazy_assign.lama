@@ -1,0 +1,4 @@
+-- lamac: accepted
+var a = 1, b = 2, c = 3, x, y, s = [1, 2];
+fun f (p) {p}
+lazy x := a

@@ -1,0 +1,9 @@
+import List;
+fun add (a, b) { a + b }
+var s = "abc", l = {1, 2, 3};
+write (s.length);
+printf ("%s\n", s.string);
+write (1.add (2));
+write (l.size.add (1));
+write ({1, 2}.size);
+write ([1, 2, 3].length)

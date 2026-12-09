@@ -1,0 +1,4 @@
+-- lamac: <EOF> expected (at 4:13)
+var a = 1, b = 2, c = 3, x, y, s = [1, 2];
+fun f (p) {p}
+x := a == b == c

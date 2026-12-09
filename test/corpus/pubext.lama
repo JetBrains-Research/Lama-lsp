@@ -1,0 +1,4 @@
+-- what the compiler accepts with "public external"
+public external fun pe (a, b) { a + b }
+public external pv = 1, pw;
+skip

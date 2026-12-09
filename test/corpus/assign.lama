@@ -1,0 +1,10 @@
+var x, y, a = [1, 2], c = 1;
+x := y := 3;
+(x) := 4;
+if c then x else y fi := 5;
+case 1 of 1 -> x | _ -> y esac := 6;
+(write (3); x) := 7;
+a [0] := 8;
+case [a, 1] of [b, i] -> b [i] esac := x;
+x:=-1;
+write (x + y)

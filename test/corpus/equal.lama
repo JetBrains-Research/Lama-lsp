@@ -1,0 +1,5 @@
+var x = [1, 2], y = [1, 2], b = x = y;
+write (x = y);
+write (if x = y then 1 else 0 fi);
+let z = x = y in write (z);
+write (1 = 1 && 2 == 2)
