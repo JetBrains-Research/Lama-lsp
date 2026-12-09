@@ -7,7 +7,7 @@ import type {
   BasicExpressionCstChildren, PostfixCallCstChildren, PostfixExpressionCstChildren, PrimaryCstChildren, ArrayExpressionCstChildren,
   ListExpressionBodyCstChildren, SymbolExpressionCstChildren, IfExpressionCstChildren, ElsePartCstChildren, WhileDoExpressionCstChildren,
   DoWhileExpressionCstChildren, ForExpressionCstChildren, CaseExpressionCstChildren, LazyExpressionCstChildren, EtaExpressionCstChildren,
-  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, PostfixCstChildren,
+  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, SyntaxArgumentsCstChildren, PostfixCstChildren,
   PostfixIndexCstChildren, PatternCstChildren, SimplePatternCstChildren, SExprPatternCstChildren, ArrayPatternCstChildren, ListPatternCstChildren,
   AsPatternCstChildren, CaseBranchPrefixCstChildren,/* , CaseBranchCstChildren */
   CurlyScopeExpressionCstChildren, PrimaryCstNode, PostfixCstNode, FunctionArgumentsCstNode,
@@ -369,8 +369,13 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
 
   syntaxPrimary(ctx: SyntaxPrimaryCstChildren, scope: Scope) {
     this.registerScope(ctx.LIdentifier, scope);
+    this.visit(ctx.syntaxArguments, scope);
     this.visit(ctx.expression, scope);
     this.visit(ctx.syntaxSeq, scope);
+  }
+
+  syntaxArguments(ctx: SyntaxArgumentsCstChildren, scope: Scope) {
+    this.visit(ctx.expression, scope);
   }
 
   postfix(ctx: PostfixCstChildren, scope: Scope) {

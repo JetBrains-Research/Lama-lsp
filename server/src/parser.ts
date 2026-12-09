@@ -34,19 +34,30 @@ export class LamaParser extends CstParser {
   private readonly compilationUnit = this.RULE('compilationUnit', () => {
     this.MANY(() => {
       this.CONSUME(Tokens.Import);
-      this.CONSUME(Tokens.UIdentifier);
+      // "import A, B;" is "import A; import B;"
+      this.AT_LEAST_ONE_SEP({
+        SEP: Tokens.Comma,
+        DEF: () => {
+          this.CONSUME(Tokens.UIdentifier);
+        }
+      });
       this.CONSUME(Tokens.Semicolon);
     });
     this.SUBRULE(this.scopeExpression);
     // this.CONSUME(Tokens.EOF)
   });
 
-  private readonly scopeExpression = this.RULE('scopeExpression', () => {
+  // doBody: the body of "do ... while ... od". If it ends with definitions, the "while" after them is that of the
+  // loop, unless it starts a whole loop "while ... do ... od" (as the compiler, which backtracks, parses it)
+  private readonly scopeExpression = this.RULE('scopeExpression', (doBody?: boolean) => {
     this.MANY(() => {
       this.SUBRULE(this.definition);
     });
-    this.OPTION(() => {
-      this.SUBRULE(this.expression);
+    this.OPTION({
+      GATE: () => !doBody || this.LA(1).tokenType !== Tokens.While || this.BACKTRACK(this.expression).apply(this),
+      DEF: () => {
+        this.SUBRULE(this.expression);
+      }
     });
   });
 
@@ -70,16 +81,49 @@ export class LamaParser extends CstParser {
     ]);
   });
 
+  // An external function ("external fun f (x);") has no body, any other function has one. The compiler takes a
+  // "public external" function with a body, and rejects it without one; both are taken here
   private readonly functionDefinition = this.RULE('functionDefinition', () => {
+    let external = false;
+    let publicExternal = false;
     this.OPTION(() => {
-      this.CONSUME(Tokens.Public);
+      this.OR1([
+        {
+          ALT: () => {
+            this.CONSUME1(Tokens.External);
+            external = true;
+          }
+        },
+        {
+          ALT: () => {
+            this.CONSUME(Tokens.Public);
+            this.OPTION2(() => {
+              this.CONSUME2(Tokens.External);
+              publicExternal = true;
+            });
+          }
+        }
+      ]);
     });
     this.CONSUME(Tokens.Fun);
     this.CONSUME(Tokens.LIdentifier);
     this.CONSUME(Tokens.LRound);
     this.SUBRULE(this.functionArguments);
     this.CONSUME(Tokens.RRound);
-    this.SUBRULE(this.functionBody);
+    this.OR2([
+      {
+        GATE: () => !external,
+        ALT: () => {
+          this.SUBRULE(this.functionBody);
+        }
+      },
+      {
+        GATE: () => external || publicExternal,
+        ALT: () => {
+          this.CONSUME(Tokens.Semicolon);
+        }
+      }
+    ]);
   });
 
   private readonly functionArguments = this.RULE('functionArguments', () => {
@@ -111,7 +155,9 @@ export class LamaParser extends CstParser {
     this.SUBRULE(this.functionBody);
   });
 
+  // "var", "public", "public external" or "external"; an external variable has no initial value
   private readonly variableDefinition = this.RULE('variableDefinition', () => {
+    let external = false;
     this.OR([
       {
         ALT: () => {
@@ -121,23 +167,35 @@ export class LamaParser extends CstParser {
       {
         ALT: () => {
           this.CONSUME(Tokens.Public);
+          this.OPTION(() => {
+            this.CONSUME1(Tokens.External);
+          });
+        }
+      },
+      {
+        ALT: () => {
+          this.CONSUME2(Tokens.External);
+          external = true;
         }
       }
     ]);
     this.AT_LEAST_ONE_SEP({
       SEP: Tokens.Comma,
       DEF: () => {
-        this.SUBRULE(this.variableDefinitionItem);
+        this.SUBRULE(this.variableDefinitionItem, { ARGS: [external] });
       }
     });
     this.CONSUME(Tokens.Semicolon);
   });
 
-  private readonly variableDefinitionItem = this.RULE('variableDefinitionItem', () => {
+  private readonly variableDefinitionItem = this.RULE('variableDefinitionItem', (external?: boolean) => {
     this.CONSUME(Tokens.LIdentifier);
-    this.OPTION(() => {
-      this.CONSUME(Tokens.Equal);
-      this.SUBRULE(this.basicExpression);
+    this.OPTION({
+      GATE: () => !external,
+      DEF: () => {
+        this.CONSUME(Tokens.Equal);
+        this.SUBRULE(this.basicExpression);
+      }
     });
   });
 
@@ -439,7 +497,7 @@ export class LamaParser extends CstParser {
 
   private readonly doWhileExpression = this.RULE('doWhileExpression', () => {
     this.CONSUME(Tokens.Do);
-    this.SUBRULE(this.scopeExpression);
+    this.SUBRULE(this.scopeExpression, { ARGS: [true] });
     this.CONSUME(Tokens.While);
     this.SUBRULE(this.expression);
     this.CONSUME(Tokens.Od);
@@ -606,21 +664,20 @@ export class LamaParser extends CstParser {
         ALT: () => {
           this.CONSUME(Tokens.LIdentifier);
           this.MANY(() => {
-            this.CONSUME(Tokens.LSquare);
-            this.AT_LEAST_ONE_SEP({
-              SEP: Tokens.Comma,
-              DEF: () => {
-                this.SUBRULE1(this.expression);
-              }
-            });
-            this.CONSUME(Tokens.RSquare);
+            this.SUBRULE(this.syntaxArguments);
           });
         }
       },
       {
+        // a syntax expression in brackets: "(a | b c)"
         ALT: () => {
           this.CONSUME1(Tokens.LRound);
-          this.SUBRULE(this.syntaxSeq);
+          this.AT_LEAST_ONE_SEP({
+            SEP: Tokens.Bar,
+            DEF: () => {
+              this.SUBRULE(this.syntaxSeq);
+            }
+          });
           this.CONSUME1(Tokens.RRound);
         }
       },
@@ -633,6 +690,18 @@ export class LamaParser extends CstParser {
         }
       }
     ]);
+  });
+
+  // the arguments of a parser in a syntax expression: "[e1, e2]", or "[]"
+  private readonly syntaxArguments = this.RULE('syntaxArguments', () => {
+    this.CONSUME(Tokens.LSquare);
+    this.MANY_SEP({
+      SEP: Tokens.Comma,
+      DEF: () => {
+        this.SUBRULE(this.expression);
+      }
+    });
+    this.CONSUME(Tokens.RSquare);
   });
 
   private readonly postfix = this.RULE('postfix', () => {
@@ -715,6 +784,9 @@ export class LamaParser extends CstParser {
       },
       {
         ALT: () => {
+          this.OPTION(() => {
+            this.CONSUME(Tokens.Minus);
+          });
           this.CONSUME(Tokens.DecimalLiteral);
         }
       },

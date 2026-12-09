@@ -115,6 +115,7 @@ export class ReferenceVisitor extends LamaVisitorWithDefaults {
 
 	syntaxPrimary(ctx: SyntaxPrimaryCstChildren) {
 		this.registerReference(ctx.LIdentifier);
+		this.visit(ctx.syntaxArguments);
 		this.visit(ctx.expression);
 		this.visit(ctx.syntaxSeq);
 	}

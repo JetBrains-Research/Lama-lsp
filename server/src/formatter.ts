@@ -7,7 +7,7 @@ import type {
   BasicExpressionCstChildren, PostfixCallCstChildren, PostfixExpressionCstChildren, PrimaryCstChildren, ArrayExpressionCstChildren,
   ListExpressionBodyCstChildren, SymbolExpressionCstChildren, IfExpressionCstChildren, ElsePartCstChildren, WhileDoExpressionCstChildren,
   DoWhileExpressionCstChildren, ForExpressionCstChildren, CaseExpressionCstChildren, LazyExpressionCstChildren, EtaExpressionCstChildren,
-  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, PostfixCstChildren,
+  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, SyntaxArgumentsCstChildren, PostfixCstChildren,
   PostfixIndexCstChildren, PatternCstChildren, SimplePatternCstChildren, SExprPatternCstChildren, ArrayPatternCstChildren, ListPatternCstChildren,
   AsPatternCstChildren, CaseBranchPrefixCstChildren, CurlyScopeExpressionCstChildren, LetInExpressionCstChildren
 } from './lama_cst';
@@ -103,9 +103,15 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
     if(ctx.Public) {
       formattedText += "public ";
     }
+    if(ctx.External) {
+      formattedText += "external ";
+    }
     const funName = ctx.LIdentifier[0].image;
-    formattedText += `fun ${funName} (${this.visit(ctx.functionArguments[0], " ".repeat(6+funName.length))}) `;
-    formattedText += "{\n" + indent+"\t" + this.visit(ctx.functionBody[0], indent+"\t") + "\n" + indent + "}";
+    formattedText += `fun ${funName} (${this.visit(ctx.functionArguments[0], " ".repeat(6+funName.length))})`;
+    if(!ctx.functionBody) {
+      return formattedText + ";";
+    }
+    formattedText += " {\n" + indent+"\t" + this.visit(ctx.functionBody[0], indent+"\t") + "\n" + indent + "}";
     return formattedText;
   }
 
@@ -138,8 +144,8 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
       indent += "    ";
     }
     else {
-      formattedText += "public ";
-      indent += "       ";
+      formattedText += ctx.Public ? (ctx.External ? "public external " : "public ") : "external ";
+      indent += " ".repeat(formattedText.length);
     }
     // formattedText += ctx.variableDefinitionItem.map(vdef => this.visit(vdef,indent)).join(",\n" + indent);
     const expVariables:string[] = [];
@@ -392,20 +398,20 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
   }
 
   syntaxPrimary(ctx: SyntaxPrimaryCstChildren, indent: string) {
-    if(ctx.LIdentifier && ctx.expression) {
-      //WARNING: only one []. doesn't work for [][][] 
-      return `${ctx.LIdentifier[0].image}[${ctx.expression.map(e => this.visit(e, indent)).join(", ")}]`;
-    }
-    else if(ctx.LIdentifier) {
-      return ctx.LIdentifier[0].image;
+    if(ctx.LIdentifier) {
+      return ctx.LIdentifier[0].image + (ctx.syntaxArguments ?? []).map(args => this.visit(args, indent)).join("");
     }
     else if(ctx.syntaxSeq) {
-      return `(${this.visit(ctx.syntaxSeq[0], indent)})`;
+      return `(${ctx.syntaxSeq.map(seq => this.visit(seq, indent)).join(" | ")})`;
     }
     else if(ctx.Dollar && ctx.expression) {
       return `$(${this.visit(ctx.expression[0], indent)})`;
     }
     return "";
+  }
+
+  syntaxArguments(ctx: SyntaxArgumentsCstChildren, indent: string) {
+    return `[${(ctx.expression ?? []).map(e => this.visit(e, indent)).join(", ")}]`;
   }
 
   postfix(ctx: PostfixCstChildren, indent: string) {
@@ -457,7 +463,7 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
       return this.visit(ctx.asPattern[0], "");
     }
     else if(ctx.DecimalLiteral) {
-      return ctx.DecimalLiteral[0].image;
+      return (ctx.Minus ? "-" : "") + ctx.DecimalLiteral[0].image;
     }
     else if(ctx.StringLiteral) {
       return ctx.StringLiteral[0].image;

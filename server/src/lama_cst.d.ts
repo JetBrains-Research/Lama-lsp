@@ -8,6 +8,7 @@ export interface CompilationUnitCstNode extends CstNode {
 export type CompilationUnitCstChildren = {
   Import?: IToken[];
   UIdentifier?: IToken[];
+  Comma?: IToken[];
   Semicolon?: IToken[];
   scopeExpression: ScopeExpressionCstNode[];
 };
@@ -39,13 +40,15 @@ export interface FunctionDefinitionCstNode extends CstNode {
 }
 
 export type FunctionDefinitionCstChildren = {
+  External?: (IToken)[];
   Public?: IToken[];
   Fun: IToken[];
   LIdentifier: IToken[];
   LRound: IToken[];
   functionArguments: FunctionArgumentsCstNode[];
   RRound: IToken[];
-  functionBody: FunctionBodyCstNode[];
+  functionBody?: FunctionBodyCstNode[];
+  Semicolon?: IToken[];
 };
 
 export interface FunctionArgumentsCstNode extends CstNode {
@@ -93,6 +96,7 @@ export interface VariableDefinitionCstNode extends CstNode {
 export type VariableDefinitionCstChildren = {
   Var?: IToken[];
   Public?: IToken[];
+  External?: (IToken)[];
   variableDefinitionItem: VariableDefinitionItemCstNode[];
   Comma?: IToken[];
   Semicolon: IToken[];
@@ -407,14 +411,25 @@ export interface SyntaxPrimaryCstNode extends CstNode {
 
 export type SyntaxPrimaryCstChildren = {
   LIdentifier?: IToken[];
-  LSquare?: IToken[];
-  expression?: (ExpressionCstNode)[];
-  Comma?: IToken[];
-  RSquare?: IToken[];
+  syntaxArguments?: SyntaxArgumentsCstNode[];
   LRound?: (IToken)[];
   syntaxSeq?: SyntaxSeqCstNode[];
+  Bar?: IToken[];
   RRound?: (IToken)[];
   Dollar?: IToken[];
+  expression?: ExpressionCstNode[];
+};
+
+export interface SyntaxArgumentsCstNode extends CstNode {
+  name: "syntaxArguments";
+  children: SyntaxArgumentsCstChildren;
+}
+
+export type SyntaxArgumentsCstChildren = {
+  LSquare: IToken[];
+  expression?: ExpressionCstNode[];
+  Comma?: IToken[];
+  RSquare: IToken[];
 };
 
 export interface PostfixCstNode extends CstNode {
@@ -474,6 +489,7 @@ export type SimplePatternCstChildren = {
   arrayPattern?: ArrayPatternCstNode[];
   listPattern?: ListPatternCstNode[];
   asPattern?: AsPatternCstNode[];
+  Minus?: IToken[];
   DecimalLiteral?: IToken[];
   StringLiteral?: IToken[];
   CharLiteral?: IToken[];
@@ -568,6 +584,7 @@ export interface ICstNodeVisitor<IN, OUT> extends ICstVisitor<IN, OUT> {
   syntaxBinding(children: SyntaxBindingCstChildren, param?: IN): OUT;
   syntaxPostfix(children: SyntaxPostfixCstChildren, param?: IN): OUT;
   syntaxPrimary(children: SyntaxPrimaryCstChildren, param?: IN): OUT;
+  syntaxArguments(children: SyntaxArgumentsCstChildren, param?: IN): OUT;
   postfix(children: PostfixCstChildren, param?: IN): OUT;
   postfixCall(children: PostfixCallCstChildren, param?: IN): OUT;
   postfixIndex(children: PostfixIndexCstChildren, param?: IN): OUT;
