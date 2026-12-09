@@ -13,6 +13,7 @@ import type {
   AsPatternCstChildren, CaseBranchPrefixCstChildren, CurlyScopeExpressionCstChildren, LetInExpressionCstChildren
 } from '../lama_cst';
 import { DocumentUri } from 'vscode-languageserver-textdocument';
+import { flattenInfix, ResolvedBasicExpressionCstChildren } from '../precedence';
 
 export function printTextDocument(initNode: CstNode, filePath: string, comments: IToken[] | undefined): string {
 	const printingVisitor = new PrintingVisitor(filePath, prepareComments(comments));
@@ -368,15 +369,17 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
     return F.initial;
   }
 
-  basicExpression(ctx: BasicExpressionCstChildren) {
-    const bexpFList = this.visit(ctx.postfixExpression[0]);
-    if (ctx.Operator) {
+  // printed as the operands and the operators are in the text: the tree of the operators changes nothing here
+  basicExpression(ctx: ResolvedBasicExpressionCstChildren) {
+    const { operands, operators } = flattenInfix(ctx);
+    const bexpFList = this.visit(operands[0]);
+    if (operators.length > 0) {
       let lineExpression = bexpFList;
       let columnExpression = bexpFList;
-      for (let i = 0; i < ctx.Operator.length; i++) {
-        const postFList = this.visit(ctx.postfixExpression[i+1]);
-        lineExpression = F.cf(F.bs(lineExpression, F.st(ctx.Operator[i].image + ' ')), postFList, 0);
-        columnExpression = F.ab(F.bs(columnExpression, F.st(ctx.Operator[i].image)), postFList);
+      for (let i = 0; i < operators.length; i++) {
+        const postFList = this.visit(operands[i+1]);
+        lineExpression = F.cf(F.bs(lineExpression, F.st(operators[i].image + ' ')), postFList, 0);
+        columnExpression = F.ab(F.bs(columnExpression, F.st(operators[i].image)), postFList);
       }
       return F.choose(lineExpression, columnExpression);
     }
@@ -634,11 +637,11 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
   }
 
   lazyExpression(ctx: LazyExpressionCstChildren) {
-    return F.cf(F.st('lazy '), this.visit(ctx.basicExpression[0]), 0);
+    return F.cf(F.st(ctx.Minus ? 'lazy -' : 'lazy '), this.visit(ctx.primary[0]), 0);
   }
 
   etaExpression(ctx: EtaExpressionCstChildren) {
-    return F.cf(F.st('eta '), this.visit(ctx.basicExpression[0]), 0);
+    return F.cf(F.st(ctx.Minus ? 'eta -' : 'eta '), this.visit(ctx.primary[0]), 0);
   }
 
   syntaxExpression(ctx: SyntaxExpressionCstChildren) {

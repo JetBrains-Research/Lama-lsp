@@ -17,6 +17,7 @@ import { DefaultScope as Scope } from './Scope';
 import { DocumentUri } from 'vscode-languageserver-textdocument';
 import { Range, Position, CompletionItemKind } from 'vscode-languageserver';
 import { ensurePath, readFile } from './path-utils';
+import type { InfixExpressionCstChildren, ResolvedBasicExpressionCstChildren } from './precedence';
 
 export function getStartPosition(token: any /* IToken */): Position {
   return Position.create(
@@ -253,9 +254,16 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
     this.visit(ctx.letInExpression, scope);
   }
 
-  basicExpression(ctx: BasicExpressionCstChildren, scope: Scope) { // FIXME, all above is correct
+  basicExpression(ctx: ResolvedBasicExpressionCstChildren, scope: Scope) {
     this.registerScope(ctx.Operator, scope);
     this.visit(ctx.postfixExpression, scope);
+    this.visit(ctx.infixExpression, scope);
+  }
+
+  infixExpression(ctx: InfixExpressionCstChildren, scope: Scope) {
+    this.visit(ctx.left, scope);
+    this.registerScope(ctx.Operator, scope);
+    this.visit(ctx.right, scope);
   }
 
   postfixExpression(ctx: PostfixExpressionCstChildren, scope: Scope) {
@@ -352,11 +360,11 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
   }
 
   lazyExpression(ctx: LazyExpressionCstChildren, scope: Scope) {
-    this.visit(ctx.basicExpression, scope);
+    this.visit(ctx.primary, scope);
   }
 
   etaExpression(ctx: EtaExpressionCstChildren, scope: Scope) {
-    this.visit(ctx.basicExpression, scope);
+    this.visit(ctx.primary, scope);
   }
 
   syntaxExpression(ctx: SyntaxExpressionCstChildren, scope: Scope) {

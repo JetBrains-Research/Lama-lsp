@@ -219,7 +219,8 @@ export class LamaParser extends CstParser {
 
   });
 
-  private readonly basicExpression = this.RULE('basicExpression', () => { // FIXME, all above is correct
+  // A flat list of operands and operators: precedence.ts makes it a tree, with the levels of the operators in scope
+  private readonly basicExpression = this.RULE('basicExpression', () => {
     this.SUBRULE1(this.postfixExpression);
     this.MANY({
       GATE: () => !this.BACKTRACK(this.caseBranchPrefix).apply(this),
@@ -582,14 +583,24 @@ export class LamaParser extends CstParser {
     }) */
 
 
+  // The operand of "lazy" and "eta" is a primary (spec, Fig. "Expression concrete syntax"), so the postfixes and the
+  // infix operators which follow apply to the result: "lazy f (x)" is "(lazy f) (x)", and "lazy x + 1" is "(lazy x) + 1".
+  // The compiler parses the operand as an infix expression, and takes some of what follows into it or not, depending on
+  // the context. A unary minus is taken before the primary, as the compiler does
   private readonly lazyExpression = this.RULE('lazyExpression', () => {
     this.CONSUME(Tokens.Lazy);
-    this.SUBRULE(this.basicExpression);
+    this.OPTION(() => {
+      this.CONSUME(Tokens.Minus);
+    });
+    this.SUBRULE(this.primary);
   });
 
   private readonly etaExpression = this.RULE('etaExpression', () => {
     this.CONSUME(Tokens.Eta);
-    this.SUBRULE(this.basicExpression);
+    this.OPTION(() => {
+      this.CONSUME(Tokens.Minus);
+    });
+    this.SUBRULE(this.primary);
   });
 
   private readonly syntaxExpression = this.RULE('syntaxExpression', () => {

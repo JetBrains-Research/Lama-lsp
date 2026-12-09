@@ -331,7 +331,8 @@ export interface LazyExpressionCstNode extends CstNode {
 
 export type LazyExpressionCstChildren = {
   Lazy: IToken[];
-  basicExpression: BasicExpressionCstNode[];
+  Minus?: IToken[];
+  primary: PrimaryCstNode[];
 };
 
 export interface EtaExpressionCstNode extends CstNode {
@@ -341,7 +342,8 @@ export interface EtaExpressionCstNode extends CstNode {
 
 export type EtaExpressionCstChildren = {
   Eta: IToken[];
-  basicExpression: BasicExpressionCstNode[];
+  Minus?: IToken[];
+  primary: PrimaryCstNode[];
 };
 
 export interface SyntaxExpressionCstNode extends CstNode {

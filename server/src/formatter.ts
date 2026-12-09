@@ -12,6 +12,7 @@ import type {
   AsPatternCstChildren, CaseBranchPrefixCstChildren, CurlyScopeExpressionCstChildren, LetInExpressionCstChildren
 } from './lama_cst';
 import { DocumentUri } from 'vscode-languageserver-textdocument';
+import { flattenInfix, ResolvedBasicExpressionCstChildren } from './precedence';
 
 export function formatTextDocument(initNode: CstNode, filePath: string, comments: IToken[] | undefined): string {
 	const formatterVisitor = new FormatterVisitor(filePath, prepareComments(comments));
@@ -191,13 +192,12 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
     return "";
   }
 
-  basicExpression(ctx: BasicExpressionCstChildren, indent: string) {
-    let formattedText = this.visit(ctx.postfixExpression[0], indent);
-    if (ctx.Operator) {
-      for (let i = 0; i < ctx.Operator.length; i++) {
-        const opName = ctx.Operator[i].image;
-        formattedText += " " + opName + " " + this.visit(ctx.postfixExpression[i+1], indent + " ".repeat(formattedText.length+2+opName.length));
-      }
+  basicExpression(ctx: ResolvedBasicExpressionCstChildren, indent: string) {
+    const { operands, operators } = flattenInfix(ctx);
+    let formattedText = this.visit(operands[0], indent);
+    for (let i = 0; i < operators.length; i++) {
+      const opName = operators[i].image;
+      formattedText += " " + opName + " " + this.visit(operands[i+1], indent + " ".repeat(formattedText.length+2+opName.length));
     }
     return formattedText;
   }
@@ -357,11 +357,11 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
   }
 
   lazyExpression(ctx: LazyExpressionCstChildren, indent: string) {
-    return `lazy ${this.visit(ctx.basicExpression[0], indent)}`;
+    return `lazy ${ctx.Minus ? '-' : ''}${this.visit(ctx.primary[0], indent)}`;
   }
 
   etaExpression(ctx: EtaExpressionCstChildren, indent: string) {
-    return `eta ${this.visit(ctx.basicExpression[0], indent)}`;
+    return `eta ${ctx.Minus ? '-' : ''}${this.visit(ctx.primary[0], indent)}`;
   }
 
   syntaxExpression(ctx: SyntaxExpressionCstChildren, indent: string) {
