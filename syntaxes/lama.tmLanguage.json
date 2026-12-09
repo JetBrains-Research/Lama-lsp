@@ -1962,7 +1962,7 @@
         },
         "binary-operator-default": {
             "name": "keyword.operator.lama",
-            "match": "(?:(:=)|(:)|(!!|&&)|(==|!=|<=|<|>=|>|=)|([+\\-*/%]))(?![+*/%$#@!|&^~?<>:=\\-])",
+            "match": "(?:(:=)|(:)|(!!|&&)|(==|!=|<=|<|>=|>|=)|([+\\-*/%]))(?:(?![+*/%$#@!|&^~?<>:=\\-])|(?=-[a-zA-Z0-9_(\\[{\"']))",
             "captures": {
                 "1": {
                     "name": "keyword.operator.assignment.lama"
@@ -1983,7 +1983,7 @@
         },
         "binary-operator-custom": {
             "name": "keyword.operator.custom.lama",
-            "match": "[+*/%$#@!|&^~?<>:=\\-]+"
+            "match": "[+*/%$#@!|&^~?<>:=\\-]+?(?=-[a-zA-Z0-9_(\\[{\"'])|[+*/%$#@!|&^~?<>:=\\-]+"
         },
         "punctuation-comma": {
             "name": "punctuation.separator.comma.lama",

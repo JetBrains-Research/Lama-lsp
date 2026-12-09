@@ -8,8 +8,14 @@ const StringLiteral = createToken({ name: 'StringLiteral', pattern: /"([^"]|"")*
 // As the compiler's CHAR: one character, a doubled quote, \n or \t (the compiler has no '\r')
 const CharLiteral = createToken({ name: 'CharLiteral', pattern: /'([^']|''|\\n|\\t)'/ });
 
-// The characters of the compiler's INFIX, except a "$" which starts "$(" (as in "x=$(e)" in a syntax expression)
-const Operator = createToken({ name: 'Operator', pattern: /(?:[+*/%#@!|&^~?<>:=-]|\$(?!\())+/ });
+// The characters of the compiler's INFIX, except a "$" which starts "$(" (as in "x=$(e)" in a syntax expression).
+// The compiler does not take the longest sequence of these characters: it matches the operators it knows, and the
+// rest of the sequence starts the next operand, which can only be a unary minus. So a "-" which ends a sequence and
+// is followed by an operand is a unary minus: "x:=-1" is "x := -1", "a*-b" is "a * -b", "h:-1" is "h : -1"
+const Operator = createToken({
+  name: 'Operator',
+  pattern: /(?:[+*/%#@!|&^~?<>:=-]|\$(?!\())+?(?=-[a-zA-Z0-9_([{"'])|(?:[+*/%#@!|&^~?<>:=-]|\$(?!\())+/
+});
 
 const Arrow = createToken({ name: 'Arrow', label: '->', pattern: /->/, longer_alt: Operator, categories: [Operator] });
 const AtSign = createToken({ name: 'AtSign', label: '@', pattern: /@/, longer_alt: Operator, categories: [Operator] });
