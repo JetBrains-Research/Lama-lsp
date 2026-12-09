@@ -4,8 +4,24 @@
 .gitignore
 **/tsconfig.json
 **/tsconfig.base.json
+**/*.tsbuildinfo
 contributing.md
 .travis.yml
+.eslintignore
+.eslintrc.js
+.github/**
+# the images of the README: vsce links them to the repository
+gif/**
+# the esbuild bundle of the client, which "main" does not use
+out/**
+scripts/**
+server/scripts/**
+test/**
+client/testFixture/**
+client/out/test/**
+# the server finds its packages in server/node_modules, and file-uri-to-path at the top
+node_modules/**
+!node_modules/file-uri-to-path/**
 client/node_modules/**
 !client/node_modules/vscode-jsonrpc/**
 !client/node_modules/vscode-languageclient/**
