@@ -29,8 +29,8 @@
         ["\"", "\""],
         ["'", "'"]
     ],
-    // the language's word definition
-    // "wordPattern": "-?[0-9]+|[a-zA-Z][a-zA-Z_0-9]*",
+    // the language's word definition: an identifier can contain quotes after its first character (x', x'')
+    "wordPattern": "[a-zA-Z][a-zA-Z_0-9']*|[0-9]+",
     // the language's indentation settings
     "indentationRules": {
         // if a line matches this pattern, then all the lines after it should be indented once (until another rule matches)
