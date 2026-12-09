@@ -24,6 +24,7 @@ export function setSymbolTable(symbolTables: SymbolTables, filePath: string, inp
         symbolTables.updateParseErrors(filePath, parser.errors);
         const infixes = resolveInfixes(initNode, unitOperators(symbolTables, filePath, new Set([filePath])));
         symbolTables.updateExports(filePath, infixes.exports);
+        symbolTables.updateInfixDiagnostics(filePath, infixes.diagnostics);
 
         const publicScope = new Scope();
         const privateScope = new Scope(publicScope);

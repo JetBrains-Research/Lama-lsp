@@ -31,6 +31,7 @@ import { IToken } from 'chevrotain';
 import { handleParseErrors } from './parse_errors';
 import { printTextDocument } from './printer_combinators/printing_visitor';
 import { updateDefaultWidth } from './printer_combinators/formatList';
+import { UNKNOWN_OPERATOR } from './precedence';
 
 // Create a connection for the server, using Node's IPC as a transport.
 // Also include all preview / proposed LSP features.
@@ -217,6 +218,7 @@ function updateImporters(filePath: string) {
 function validateFile(filePath: string, alsoImported?: boolean) {
 	const diagnostics: Diagnostic[] = [];
 	checkDefinitions(filePath, diagnostics);
+	checkInfixes(filePath, diagnostics);
 	findParseErrors(filePath, diagnostics);
 	checkImports(filePath, diagnostics);
 	checkNumArgs(filePath, diagnostics);
@@ -243,6 +245,17 @@ function checkDefinitions(filePath: string, diagnostics: Diagnostic[]) {
 				};
 				diagnostics.push(diagnostic);
 			});
+		}
+	});
+}
+
+// The diagnostics of the precedence of operators; an operator which is not in scope is reported once, as "Cannot find
+// name" if it is not defined anywhere
+function checkInfixes(filePath: string, diagnostics: Diagnostic[]) {
+	const notFound = new Set(diagnostics.map(d => `${d.range.start.line}:${d.range.start.character}`));
+	symbolTables.getInfixDiagnostics(filePath)?.forEach(d => {
+		if (d.data !== UNKNOWN_OPERATOR || !notFound.has(`${d.range.start.line}:${d.range.start.character}`)) {
+			diagnostics.push(d);
 		}
 	});
 }

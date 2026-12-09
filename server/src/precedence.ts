@@ -9,9 +9,15 @@
 // Each basicExpression with operators becomes a tree: its children are { infixExpression: [root] }, and an
 // infixExpression has the children { left: [operand], Operator: [token], right: [operand] }, where an operand is a
 // postfixExpression or an infixExpression. A list which error recovery left incomplete stays flat.
+// The pass reports the errors of the compiler about infix expressions and definitions (a chain of non-associative
+// operators, a left side of ":=" which is not a reference, an operator not in scope, the rules of infix definitions),
+// and warns about the texts which the compiler reads in one way or another depending on the context.
 import { CstChildrenDictionary, CstNode, CstNodeLocation, IToken } from 'chevrotain';
-import type { BasicExpressionCstChildren, PostfixExpressionCstNode } from './lama_cst';
-import { ExportedOperator, InfixTable, Assoc, Position, STD_OPERATORS } from './infix';
+import { Diagnostic, DiagnosticSeverity, Range } from 'vscode-languageserver';
+import type {
+	BasicExpressionCstChildren, ElsePartCstNode, ExpressionCstNode, PostfixExpressionCstNode, PrimaryCstNode, ScopeExpressionCstNode
+} from './lama_cst';
+import { ExportedOperator, InfixTable, Assoc, Position, STD_OPERATORS, PREDEFINED } from './infix';
 import Tokens from './lexer';
 
 export interface InfixExpressionCstNode extends CstNode {
@@ -107,20 +113,44 @@ export function unitExports(root: CstNode, operators: UnitOperators): ExportedOp
 export interface InfixResult {
 	// what the unit exports (see unitExports)
 	exports: ExportedOperator[];
+	diagnostics: Diagnostic[];
 }
 
-// Resolves the infix expressions of a parsed unit in place, and returns what it exports
+// An operator which is not in the table where it is used. When it is not defined anywhere, "Cannot find name" is
+// reported for it already (server.ts)
+export const UNKNOWN_OPERATOR = 'unknown-operator';
+
+// Resolves the infix expressions of a parsed unit in place, and returns what it exports and the diagnostics
 export function resolveInfixes(root: CstNode, operators: UnitOperators): InfixResult {
 	const resolver = new Resolver(importTable(root, operators));
 	const scope = (root.children.scopeExpression as CstNode[] | undefined)?.[0];
 	if (scope) {
 		resolver.scope(scope, true);
 	}
-	return { exports: resolver.topTable.exports() };
+	return { exports: resolver.topTable.exports(), diagnostics: resolver.diagnostics };
+}
+
+function range(start: IToken | CstNode, end: IToken | CstNode = start): Range {
+	const s = isCstNode(start) ? start.location! : start;
+	const e = isCstNode(end) ? end.location! : end;
+	return Range.create(s.startLine! - 1, s.startColumn! - 1, e.endLine! - 1, e.endColumn!);
 }
 
 class Resolver {
 	topTable: InfixTable;
+	readonly diagnostics: Diagnostic[] = [];
+
+	private report(severity: DiagnosticSeverity, at: Range, message: string, data?: string): void {
+		this.diagnostics.push({ severity, range: at, message, source: 'lama-lsp', ...(data === undefined ? {} : { data }) });
+	}
+
+	private error(at: IToken | CstNode, message: string, data?: string): void {
+		this.report(DiagnosticSeverity.Error, range(at), message, data);
+	}
+
+	private warning(at: IToken | CstNode, message: string): void {
+		this.report(DiagnosticSeverity.Warning, range(at), message);
+	}
 
 	constructor(private table: InfixTable) {
 		this.topTable = table;
@@ -168,11 +198,37 @@ class Resolver {
 		this.table = saved;
 	}
 
-	// The operator is in scope in the body of its definition
+	// The operator is in scope in the body of its definition. The errors are those of the compiler (Definition and
+	// Infix in Language.ml)
 	private infixDefinition(node: CstNode): void {
 		const parts = infixDefinitionParts(node);
 		if (parts) {
+			const { op, relativeTo, position, assoc, isPublic } = parts;
+			const errors = this.diagnostics.length;
+			if (op.image === ':=') {
+				this.error(op, 'the assignment operator ":=" can not be redefined');
+			}
+			if (position === 'at' && relativeTo.image === ':=') {
+				this.error(op, 'an infix operator can not be defined at the level of ":="');
+			}
+			if (position === 'at' && assoc !== 'none') {
+				this.error(op, `associativity for infix "${op.image}" can not be specified (it is inherited from that for "${relativeTo.image}")`);
+			}
+			if (isPublic && PREDEFINED.has(op.image)) {
+				this.error(op, `redefinition of standard infix operator "${op.image}" can not be exported`);
+			}
+			const args = (node.children.functionArguments as CstNode[] | undefined)?.[0];
+			if (args && (args.children.pattern?.length ?? 0) !== 2) {
+				this.error(op, 'infix operator should accept two arguments');
+			}
+			if (!this.table.has(relativeTo.image)) {
+				this.error(relativeTo, `infix "${relativeTo.image}" not found in the scope`);
+			}
 			this.table = define(this.table, parts);
+			if (this.diagnostics.length === errors && this.table.count(op.image) > 1) {
+				this.warning(op, `"${op.image}" is at two levels now, as it keeps the level it had: the compiler reads its uses `
+					+ 'at either of them, depending on the context');
+			}
 		}
 		this.children(node);
 	}
@@ -180,13 +236,31 @@ class Resolver {
 	private basicExpression(node: CstNode): void {
 		const operands = (node.children.postfixExpression ?? []) as PostfixExpressionCstNode[];
 		const operators = (node.children.Operator ?? []) as IToken[];
-		if (operators.length === 0 || !wellFormed(operands, operators)) {
+		if (!wellFormed(operands, operators)) {
+			return;
+		}
+		this.checkLazy(operands, operators);
+		if (operators.length === 0) {
 			return;
 		}
 		for (let i = 0; i < operators.length; i++) {
 			operators[i] = this.readOperator(operators[i], operands[i + 1]);
 		}
 		(node as { children: CstChildrenDictionary }).children = { infixExpression: [this.tree(operands, operators)] };
+	}
+
+	// The compiler parses the operand of "lazy" and "eta" as an infix expression, and takes the postfixes and the
+	// operators which follow it into the operand or not, depending on the context
+	private checkLazy(operands: PostfixExpressionCstNode[], operators: IToken[]): void {
+		operands.forEach((operand, i) => {
+			const primary = operand.children.primary?.[0];
+			const lazy = primary?.children.lazyExpression?.[0] ?? primary?.children.etaExpression?.[0];
+			if (lazy !== undefined && (operand.children.postfix !== undefined || i < operators.length)) {
+				const keyword = lazy.name === 'lazyExpression' ? 'lazy' : 'eta';
+				this.warning(lazy, `the compiler may take what follows "${keyword} x" into its operand, or not, depending on the `
+					+ `context: write "(${keyword} x) ..." or "${keyword} (x ...)"`);
+			}
+		});
 	}
 
 	// An operator followed by a "-": the compiler matches the operators it knows, and the rest of the characters
@@ -197,6 +271,10 @@ class Resolver {
 		const minus = operand.children.Minus?.[0];
 		if (minus !== undefined && operator.endOffset! + 1 === minus.startOffset) {
 			const longer = operator.image + '-';
+			if (this.table.has(operator.image) && this.table.has(longer)) {
+				this.warning(operator, `"${operator.image}-" is also an operator: the compiler reads "${longer}" or "${operator.image}" `
+					+ 'followed by a unary minus, depending on the context');
+			}
 			if (!this.table.has(operator.image) && this.table.has(longer)) {
 				delete operand.children.Minus;
 				setStart(operand, operand.children.primary[0]);
@@ -204,6 +282,10 @@ class Resolver {
 			}
 		} else if (minus === undefined && operator.image.length > 1 && operator.image.endsWith('-')) {
 			const shorter = operator.image.slice(0, -1);
+			if (this.table.has(operator.image) && this.table.has(shorter)) {
+				this.warning(operator, `"${operator.image}" is also "${shorter}" followed by a unary minus: the compiler reads it `
+					+ 'in one way or the other, depending on the context');
+			}
 			if (!this.table.has(operator.image) && this.table.has(shorter)) {
 				const split: IToken = {
 					...operator, tokenType: Tokens.Minus, tokenTypeIdx: Tokens.Minus.tokenTypeIdx!, image: '-',
@@ -219,9 +301,15 @@ class Resolver {
 
 	// Precedence climbing: an operator of a left-associative or non-associative level takes as its right operand the
 	// operators of the levels above its own, one of a right-associative level those of its own level too. An operator
-	// which is not in the table is put above all levels
+	// which is not in the table is put above all levels. Two operators of a non-associative level in a row are an error
+	// (the compiler fails to parse the second one), and so is a left side of ":=" which is not a reference
 	private tree(operands: PostfixExpressionCstNode[], operators: IToken[]): InfixOperandCstNode {
 		const top = this.table.levels.length;
+		for (const operator of operators) {
+			if (!this.table.has(operator.image)) {
+				this.error(operator, `infix "${operator.image}" not found in the scope`, UNKNOWN_OPERATOR);
+			}
+		}
 		const levelOf = (operator: IToken): [number, Assoc] => {
 			const level = this.table.level(operator.image);
 			return level < 0 ? [top, 'left'] : [level, this.table.levels[level].assoc];
@@ -237,12 +325,96 @@ class Resolver {
 				}
 				next++;
 				const right = climb(assoc === 'right' ? level : level + 1);
+				if (operator.image === ':=' && !isReference(left) && !isLazy(left)) {
+					this.error(left, 'the left side of ":=" is not a reference');
+				}
 				left = infixNode(left, operator, right);
+				if (assoc === 'none' && next < operators.length && levelOf(operators[next])[0] === level) {
+					this.error(operators[next], `non-associative operator "${operators[next].image}" can not follow `
+						+ `"${operator.image}" without brackets`);
+				}
 			}
 			return left;
 		};
 		return climb(0);
 	}
+}
+
+// The reference inference of the compiler (spec, Fig. "Reference inference system"): a variable, an element, and a
+// bracketed, scope, sequence, let, "if" (with "else") or "case" expression whose results are references. A minus before
+// an element is not, unless it is the sign of the number the element is taken from ("-5.f[0]")
+function isReference(operand: InfixOperandCstNode): boolean {
+	if (operand.name === 'infixExpression') {
+		return false;
+	}
+	const { Minus, primary, postfix } = operand.children;
+	const p = primary?.[0];
+	if (postfix !== undefined) {
+		if (postfix[postfix.length - 1].children.postfixIndex === undefined) {
+			return false;
+		}
+		const number = p?.children.DecimalLiteral?.[0];
+		return Minus === undefined || (number !== undefined && Minus[0].endOffset! + 1 === number.startOffset);
+	}
+	return Minus === undefined && p !== undefined && primaryIsReference(p);
+}
+
+function primaryIsReference(primary: PrimaryCstNode): boolean {
+	const c = primary.children;
+	if (c.LIdentifier !== undefined) {
+		return true;
+	}
+	if (c.scopeExpression !== undefined) {
+		return scopeIsReference(c.scopeExpression[0]);
+	}
+	const ifExpression = c.ifExpression?.[0];
+	if (ifExpression !== undefined) {
+		const elsePart = ifExpression.children.elsePart?.[0];
+		return scopeIsReference(ifExpression.children.scopeExpression?.[0]) && elsePart !== undefined && elseIsReference(elsePart);
+	}
+	const caseExpression = c.caseExpression?.[0];
+	if (caseExpression !== undefined) {
+		return caseExpression.children.scopeExpression?.every(scopeIsReference) ?? false;
+	}
+	return false;
+}
+
+function elseIsReference(elsePart: ElsePartCstNode): boolean {
+	const c = elsePart.children;
+	if (c.Elif !== undefined) {
+		const next = c.elsePart?.[0];
+		return scopeIsReference(c.scopeExpression?.[0]) && next !== undefined && elseIsReference(next);
+	}
+	return scopeIsReference(c.scopeExpression?.[0]);
+}
+
+function scopeIsReference(scope: ScopeExpressionCstNode | undefined): boolean {
+	const expression = scope?.children.expression?.[0];
+	return expression !== undefined && expressionIsReference(expression);
+}
+
+function expressionIsReference(expression: ExpressionCstNode): boolean {
+	const c = expression.children;
+	if (c.letInExpression !== undefined) {
+		const body = c.letInExpression[0].children.expression?.[1];
+		return body !== undefined && expressionIsReference(body);
+	}
+	if (c.expression !== undefined) {
+		return expressionIsReference(c.expression[0]);
+	}
+	const basic = c.basicExpression?.[0]?.children as ResolvedBasicExpressionCstChildren | undefined;
+	const operand = basic?.postfixExpression?.[0];
+	return basic?.infixExpression === undefined && basic?.Operator === undefined && operand !== undefined && isReference(operand);
+}
+
+// "lazy x := e" is "lazy (x := e)" for the compiler, which never reads it as an assignment to "lazy x" (warned about
+// in checkLazy)
+function isLazy(operand: InfixOperandCstNode): boolean {
+	if (operand.name !== 'postfixExpression' || operand.children.postfix !== undefined) {
+		return false;
+	}
+	const primary = operand.children.primary?.[0];
+	return primary?.children.lazyExpression !== undefined || primary?.children.etaExpression !== undefined;
 }
 
 // The operands and the operators alternate, all of them in the text
