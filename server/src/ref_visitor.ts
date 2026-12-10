@@ -1,8 +1,9 @@
 import { Location, Position, Range } from 'vscode-languageserver';
 import { LamaParser } from './parser';
-import { AsPatternCstChildren, BasicExpressionCstChildren, FunctionDefinitionCstChildren, InfixDefinitionCstChildren, PostfixCstChildren, PrimaryCstChildren, SyntaxPrimaryCstChildren, VariableDefinitionItemCstChildren } from './lama_cst';
+import { AsPatternCstChildren, FunctionDefinitionCstChildren, InfixDefinitionCstChildren, PostfixCstChildren, PrimaryCstChildren, SyntaxPrimaryCstChildren, VariableDefinitionItemCstChildren } from './lama_cst';
 import { DocumentUri } from 'vscode-languageserver-textdocument';
 import { findPublicScope, findScopeInFile } from './go-to-definition';
+import type { InfixExpressionCstChildren, ResolvedBasicExpressionCstChildren } from './precedence';
 
 const parser = new LamaParser();
 const LamaVisitorWithDefaults = parser.getBaseCstVisitorConstructorWithDefaults();
@@ -34,6 +35,9 @@ export class ReferenceVisitor extends LamaVisitorWithDefaults {
 		if(tokens) {
 			for(let i = 0; i < tokens.length; i++) {
 				const token = tokens[i];
+				if(token.isInsertedInRecovery) {
+					continue; // a token which error recovery inserted is not in the text
+				}
 				const range = Range.create(
 					Position.create(token.startLine - 1, token.startColumn - 1),
 					Position.create(token.endLine - 1, token.endColumn)
@@ -49,6 +53,9 @@ export class ReferenceVisitor extends LamaVisitorWithDefaults {
 		if(tokens) {
 			for(let i = 0; i < tokens.length; i++) {
 				const token = tokens[i];
+				if(token.isInsertedInRecovery) {
+					continue; // a token which error recovery inserted is not in the text
+				}
 				const range = Range.create(
 					Position.create(token.startLine - 1, token.startColumn - 1),
 					Position.create(token.endLine - 1, token.endColumn)
@@ -88,9 +95,16 @@ export class ReferenceVisitor extends LamaVisitorWithDefaults {
 		this.visit(ctx.basicExpression);
 	}
 
-	basicExpression(ctx: BasicExpressionCstChildren) {
+	basicExpression(ctx: ResolvedBasicExpressionCstChildren) {
 		this.registerReference(ctx.Operator);
 		this.visit(ctx.postfixExpression);
+		this.visit(ctx.infixExpression);
+	}
+
+	infixExpression(ctx: InfixExpressionCstChildren) {
+		this.visit(ctx.left);
+		this.registerReference(ctx.Operator);
+		this.visit(ctx.right);
 	}
 
 	primary(ctx: PrimaryCstChildren){   
@@ -115,6 +129,7 @@ export class ReferenceVisitor extends LamaVisitorWithDefaults {
 
 	syntaxPrimary(ctx: SyntaxPrimaryCstChildren) {
 		this.registerReference(ctx.LIdentifier);
+		this.visit(ctx.syntaxArguments);
 		this.visit(ctx.expression);
 		this.visit(ctx.syntaxSeq);
 	}

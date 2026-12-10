@@ -7,7 +7,7 @@ import type {
   BasicExpressionCstChildren, PostfixCallCstChildren, PostfixExpressionCstChildren, PrimaryCstChildren, ArrayExpressionCstChildren,
   ListExpressionBodyCstChildren, SymbolExpressionCstChildren, IfExpressionCstChildren, ElsePartCstChildren, WhileDoExpressionCstChildren,
   DoWhileExpressionCstChildren, ForExpressionCstChildren, CaseExpressionCstChildren, LazyExpressionCstChildren, EtaExpressionCstChildren,
-  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, PostfixCstChildren,
+  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, SyntaxArgumentsCstChildren, PostfixCstChildren,
   PostfixIndexCstChildren, PatternCstChildren, SimplePatternCstChildren, SExprPatternCstChildren, ArrayPatternCstChildren, ListPatternCstChildren,
   AsPatternCstChildren, CaseBranchPrefixCstChildren,/* , CaseBranchCstChildren */
   CurlyScopeExpressionCstChildren, PrimaryCstNode, PostfixCstNode, FunctionArgumentsCstNode,
@@ -17,6 +17,7 @@ import { DefaultScope as Scope } from './Scope';
 import { DocumentUri } from 'vscode-languageserver-textdocument';
 import { Range, Position, CompletionItemKind } from 'vscode-languageserver';
 import { ensurePath, readFile } from './path-utils';
+import type { InfixExpressionCstChildren, ResolvedBasicExpressionCstChildren } from './precedence';
 
 export function getStartPosition(token: any /* IToken */): Position {
   return Position.create(
@@ -138,7 +139,10 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
   }
 
   functionDefinition(ctx: FunctionDefinitionCstChildren, scope: Scope) {
-    const identifierToken = ctx.LIdentifier[0];
+    const identifierToken = ctx.LIdentifier?.[0];
+    if (identifierToken === undefined) {
+      return; // error recovery left the definition without its name, and without what follows it
+    }
     if (ctx.Public && scope === this.private_scope) {
       this.public_scope.add(identifierToken.image, {
         range: Range.create(
@@ -161,7 +165,9 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
     }
 
     this.registerScope(ctx.LIdentifier, scope);
-    this.registerFArgs(ctx.LIdentifier[0], ctx.functionArguments[0], ctx.Public !== undefined);
+    if (ctx.functionArguments) {
+      this.registerFArgs(ctx.LIdentifier[0], ctx.functionArguments[0], ctx.Public !== undefined);
+    }
     // ctx.functionArguments[0].children.pattern[0].location
     const fScope = new Scope(scope);
     this.visit(ctx.functionArguments, fScope);
@@ -177,7 +183,10 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
   }
 
   infixDefinition(ctx: InfixDefinitionCstChildren, scope: Scope) {
-    const operatorToken = ctx.Operator[0];
+    const operatorToken = ctx.Operator?.[0];
+    if (operatorToken === undefined) {
+      return; // error recovery left the definition without its name, and without what follows it
+    }
     const identifier = operatorToken.image;
     if (ctx.Public && scope === this.private_scope) {
       this.public_scope.add(identifier, {
@@ -201,7 +210,9 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
     }
 
     this.registerScope(ctx.Operator, scope);
-    this.registerFArgs(ctx.Operator[0], ctx.functionArguments[0], ctx.Public !== undefined);
+    if (ctx.functionArguments) {
+      this.registerFArgs(ctx.Operator[0], ctx.functionArguments[0], ctx.Public !== undefined);
+    }
     const iScope = new Scope(scope);
     this.visit(ctx.functionArguments, iScope);
     this.visit(ctx.functionBody, iScope);
@@ -217,7 +228,10 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
   }
 
   variableDefinitionItem(ctx: VariableDefinitionItemCstChildren, scope: Scope) {
-    const identifierToken = ctx.LIdentifier[0];
+    const identifierToken = ctx.LIdentifier?.[0];
+    if (identifierToken === undefined) {
+      return; // error recovery left the definition without its name, and without what follows it
+    }
     const identifier = identifierToken.image;
     scope.add(identifier, {
       range: Range.create(
@@ -240,9 +254,16 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
     this.visit(ctx.letInExpression, scope);
   }
 
-  basicExpression(ctx: BasicExpressionCstChildren, scope: Scope) { // FIXME, all above is correct
+  basicExpression(ctx: ResolvedBasicExpressionCstChildren, scope: Scope) {
     this.registerScope(ctx.Operator, scope);
     this.visit(ctx.postfixExpression, scope);
+    this.visit(ctx.infixExpression, scope);
+  }
+
+  infixExpression(ctx: InfixExpressionCstChildren, scope: Scope) {
+    this.visit(ctx.left, scope);
+    this.registerScope(ctx.Operator, scope);
+    this.visit(ctx.right, scope);
   }
 
   postfixExpression(ctx: PostfixExpressionCstChildren, scope: Scope) {
@@ -307,25 +328,27 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
     this.visit(ctx.expression, dwScope);
   }
 
+  // the definitions of the initialization are visible in the rest of the loop, those of the body in the body only
   forExpression(ctx: ForExpressionCstChildren, scope: Scope) {
     const forScope = new Scope(scope);
+    this.visit(ctx.scopeExpression?.[0], forScope);
     this.visit(ctx.expression, forScope);
-    this.visit(ctx.scopeExpression, forScope);
+    this.visit(ctx.scopeExpression?.[1], new Scope(forScope));
   }
 
   letInExpression(ctx: LetInExpressionCstChildren, scope: Scope) {
-    this.visit(ctx.expression[0], scope);
+    this.visit(ctx.expression?.[0], scope);
     const firstScope = new Scope(scope);
-    this.visit(ctx.pattern[0], firstScope);
-    this.visit(ctx.expression[1], firstScope);
+    this.visit(ctx.pattern?.[0], firstScope);
+    this.visit(ctx.expression?.[1], firstScope);
   }
 
   caseExpression(ctx: CaseExpressionCstChildren, scope: Scope) {
     this.visit(ctx.expression, scope);
     const firstScope = new Scope(scope);
-    this.visit(ctx.pattern[0], firstScope);
-    this.visit(ctx.scopeExpression[0], firstScope);
-    for (let i = 1; i < ctx.scopeExpression.length; i++) {
+    this.visit(ctx.pattern?.[0], firstScope);
+    this.visit(ctx.scopeExpression?.[0], firstScope);
+    for (let i = 1; i < (ctx.scopeExpression?.length ?? 0); i++) {
       const curScope = new Scope(scope);
       this.visit(ctx.caseBranchPrefix?.[i - 1], curScope);
       this.visit(ctx.scopeExpression[i], curScope);
@@ -337,11 +360,11 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
   }
 
   lazyExpression(ctx: LazyExpressionCstChildren, scope: Scope) {
-    this.visit(ctx.basicExpression, scope);
+    this.visit(ctx.primary, scope);
   }
 
   etaExpression(ctx: EtaExpressionCstChildren, scope: Scope) {
-    this.visit(ctx.basicExpression, scope);
+    this.visit(ctx.primary, scope);
   }
 
   syntaxExpression(ctx: SyntaxExpressionCstChildren, scope: Scope) {
@@ -369,8 +392,13 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
 
   syntaxPrimary(ctx: SyntaxPrimaryCstChildren, scope: Scope) {
     this.registerScope(ctx.LIdentifier, scope);
+    this.visit(ctx.syntaxArguments, scope);
     this.visit(ctx.expression, scope);
     this.visit(ctx.syntaxSeq, scope);
+  }
+
+  syntaxArguments(ctx: SyntaxArgumentsCstChildren, scope: Scope) {
+    this.visit(ctx.expression, scope);
   }
 
   postfix(ctx: PostfixCstChildren, scope: Scope) {
@@ -415,7 +443,10 @@ export class DefinitionVisitor extends BaseLamaVisitor implements ICstNodeVisito
   }
 
   asPattern(ctx: AsPatternCstChildren, scope: Scope) {
-    const identifierToken = ctx.LIdentifier[0];
+    const identifierToken = ctx.LIdentifier?.[0];
+    if (identifierToken === undefined) {
+      return;
+    }
     const identifier = identifierToken.image;
     scope.add(identifier, {
       range: Range.create(

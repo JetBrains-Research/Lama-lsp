@@ -1,12 +1,21 @@
 import { createToken, Lexer } from 'chevrotain';
 
-const UIdentifier = createToken({ name: 'UIdentifier', pattern: /[A-Z][a-zA-Z_0-9]*/ });
-const LIdentifier = createToken({ name: 'LIdentifier', pattern: /[a-z][a-zA-Z_0-9]*/ });
+// After its first character an identifier can contain quotes: x', x'' (LIDENT and UIDENT of the compiler)
+const UIdentifier = createToken({ name: 'UIdentifier', pattern: /[A-Z][a-zA-Z_0-9']*/ });
+const LIdentifier = createToken({ name: 'LIdentifier', pattern: /[a-z][a-zA-Z_0-9']*/ });
 const DecimalLiteral = createToken({ name: 'DecimalLiteral', pattern: /-?[0-9]+/ });
 const StringLiteral = createToken({ name: 'StringLiteral', pattern: /"([^"]|"")*"/ });
+// As the compiler's CHAR: one character, a doubled quote, \n or \t (the compiler has no '\r')
 const CharLiteral = createToken({ name: 'CharLiteral', pattern: /'([^']|''|\\n|\\t)'/ });
 
-const Operator = createToken({ name: 'Operator', pattern: /[+*/%$#@!|&^~?<>:=-]+/ });
+// The characters of the compiler's INFIX, except a "$" which starts "$(" (as in "x=$(e)" in a syntax expression).
+// The compiler does not take the longest sequence of these characters: it matches the operators it knows, and the
+// rest of the sequence starts the next operand, which can only be a unary minus. So a "-" which ends a sequence and
+// is followed by an operand is a unary minus: "x:=-1" is "x := -1", "a*-b" is "a * -b", "h:-1" is "h : -1"
+const Operator = createToken({
+  name: 'Operator',
+  pattern: /(?:[+*/%#@!|&^~?<>:=-]|\$(?!\())+?(?=-[a-zA-Z0-9_([{"'])|(?:[+*/%#@!|&^~?<>:=-]|\$(?!\())+/
+});
 
 const Arrow = createToken({ name: 'Arrow', label: '->', pattern: /->/, longer_alt: Operator, categories: [Operator] });
 const AtSign = createToken({ name: 'AtSign', label: '@', pattern: /@/, longer_alt: Operator, categories: [Operator] });
@@ -54,6 +63,7 @@ const Eta = createToken({ name: 'Eta', pattern: /eta/, longer_alt: LIdentifier }
 const False = createToken({ name: 'False', pattern: /false/, longer_alt: LIdentifier, categories: [BooleanLiteral] });
 const Fi = createToken({ name: 'Fi', pattern: /fi/, longer_alt: LIdentifier });
 const For = createToken({ name: 'For', pattern: /for/, longer_alt: LIdentifier });
+const External = createToken({ name: 'External', pattern: /external/, longer_alt: LIdentifier });
 const Fun = createToken({ name: 'Fun', pattern: /fun/, longer_alt: LIdentifier, categories: [Shape] });
 const If = createToken({ name: 'If', pattern: /if/, longer_alt: LIdentifier });
 const Import = createToken({ name: 'Import', pattern: /import/, longer_alt: LIdentifier });
@@ -61,7 +71,6 @@ const InfixL = createToken({ name: 'InfixL', pattern: /infixl/, longer_alt: LIde
 const InfixR = createToken({ name: 'InfixR', pattern: /infixr/, longer_alt: LIdentifier, categories: [Infixity] });
 const Infix = createToken({ name: 'Infix', pattern: /infix/, longer_alt: LIdentifier, categories: [Infixity] });
 const Lazy = createToken({ name: 'Lazy', pattern: /lazy/, longer_alt: LIdentifier });
-const Length = createToken({ name: 'Length', pattern: /length/, longer_alt: LIdentifier });                      //?
 /* const Local = createToken({ name: 'Local', pattern: /local/, longer_alt: LIdentifier }) */
 const Od = createToken({ name: 'Od', pattern: /od/, longer_alt: LIdentifier });
 const Of = createToken({ name: 'Of', pattern: /of/, longer_alt: LIdentifier });
@@ -70,8 +79,7 @@ const Public = createToken({ name: 'Public', pattern: /public/, longer_alt: LIde
 /* const Return = createToken({ name: 'Return', pattern: /return/, longer_alt: LIdentifier }) */
 const Sexp = createToken({ name: 'Sexp', pattern: /sexp/, longer_alt: LIdentifier, categories: [Shape] });
 const Skip = createToken({ name: 'Skip', pattern: /skip/, longer_alt: LIdentifier });
-const Str = createToken({ name: 'Str', pattern: /str/, longer_alt: LIdentifier, categories: [Shape] });          //?
-const String = createToken({ name: 'String', pattern: /string/, longer_alt: LIdentifier/* , categories: [Shape] */ }); //?
+const Str = createToken({ name: 'Str', pattern: /str/, longer_alt: LIdentifier, categories: [Shape] });
 const Syntax = createToken({ name: 'Syntax', pattern: /syntax/, longer_alt: LIdentifier });
 const Then = createToken({ name: 'Then', pattern: /then/, longer_alt: LIdentifier });
 const True = createToken({ name: 'True', pattern: /true/, longer_alt: LIdentifier, categories: [BooleanLiteral] });
@@ -142,6 +150,7 @@ export const vocabulary = [
   Else,
   Esac,
   Eta,
+  External,
   False,
   Fi,
   For,
@@ -153,7 +162,6 @@ export const vocabulary = [
   Infix,
   In,
   Lazy,
-  Length,
   /* Local, */
   Od,
   Of,
@@ -163,7 +171,6 @@ export const vocabulary = [
   Sexp,
   Skip,
   Str,
-  String,
   Syntax,
   Then,
   True,
@@ -238,6 +245,7 @@ export default {
   Else,
   Esac,
   Eta,
+  External,
   False,
   Fi,
   For,
@@ -249,7 +257,6 @@ export default {
   Infix,
   In,
   Lazy,
-  Length,
   /* Local, */
   Od,
   Of,
@@ -259,7 +266,6 @@ export default {
   Sexp,
   Skip,
   Str,
-  String,
   Syntax,
   Then,
   True,

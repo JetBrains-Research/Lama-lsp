@@ -1,0 +1,4 @@
+import Lazy;
+fun f (x) { x + 1 }
+var l = lazy f (1), m = lazy (f (2) + 1), e = eta f, k = eta (f);
+write (force (l) + force (m) + e (1) + k (2))

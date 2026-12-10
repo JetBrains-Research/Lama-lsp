@@ -65,5 +65,17 @@ export function findInterfaceFiles(): string[] {
     return [STD_LIB_PATH + "/Std.i"];
 }
 
+// The interface file of a unit, as findPath finds its source: in the directory of the standard library, or else beside
+// the importing file
+export function findInterfacePath(moduleName: string, filePath: string): string | undefined {
+    for (const dir of [STD_LIB_PATH, pathFunctions.dirname(filePath)]) {
+        const interfacePath = dir + "/" + moduleName + ".i";
+        if (fs.existsSync(interfacePath)) {
+            return interfacePath;
+        }
+    }
+    return undefined;
+}
+
 // const STD_LIB_PATH = pathFunctions.dirname(pathFunctions.dirname(process.env.LAMAC_PATH ? process.env.LAMAC_PATH : "")) + "/share/Lama";
 const STD_LIB_PATH = pathFunctions.dirname(pathFunctions.dirname(process.env.LAMAC_PATH ? process.env.LAMAC_PATH : "")) + "/share/Lama/x64";

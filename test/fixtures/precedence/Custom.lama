@@ -1,0 +1,50 @@
+-- Custom operators at every kind of position
+var a = 1, b = 2, c = 3, d = 4, x, y;
+
+infix   ===  at ==     (p, q) {p == q}
+infixl  <<<  before *  (p, q) {p * 10 + q}
+infixr  >>>  after *   (p, q) {p * 100 + q}
+infix   <=>  before == (p, q) {p - q}
+infixr  :::  after :   (p, q) {p : q}
+infixl  |||  before !! (p, q) {p !! q}
+infixl  &&&  after &&  (p, q) {p && q}
+infixr  ->>  after :=  (p, q) {p + q}
+infixl  <<-  before := (p, q) {p - q}
+infix   ~~   at <<<    (p, q) {p <<< q}
+infixr  ^^   before >>> (p, q) {p ^^ q - 1}
+public infix +++ at + (p, q) {p + q}
+public infixr **  after >>> (p, q) {p * q}
+
+fun f (p) {
+  -- local operators shadow and extend the table of the enclosing scope
+  infix <<< at <<< (u, v) {u - v}
+  infixl %% before <<< (u, v) {u % v}
+  p * a <<< b %% c <<< d
+}
+
+fun g (p) {
+  -- the global <<< again
+  p * a <<< b <<< c
+}
+
+x := a + b <<< c * d;
+x := a <<< b <<< c;
+x := a >>> b >>> c;
+x := a * b >>> c * d;
+x := a ~~ b <<< c ~~ d;
+x := a ^^ b ^^ c >>> d;
+x := a ** b ** c * d;
+x := a + b <=> c * d;
+x := a === b && c === d;
+x := a ::: b ::: c : d : {};
+x := a ||| b !! c ||| d;
+x := a &&& b && c &&& d;
+x := a ->> b ->> c + d;
+write (a <<- b <<- c + d);
+x := a <<- b + c;
+x := a +++ b + c +++ d - a;
+x := infix <<< (a, b) <<< infix >>> (c, d);
+y := a < b <=> c < d;
+
+x := f (a) + g (b);
+x := (infixr +-+ after <<< (u, v) {u + v} a <<< b +-+ c +-+ d) <<< a

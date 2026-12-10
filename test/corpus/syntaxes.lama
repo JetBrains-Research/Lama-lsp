@@ -1,0 +1,12 @@
+import Ostap;
+var a = token ("a"), bb = token ("b");
+var p1 = syntax (x=$(1) y=$(2) {x + y} | $(3)),
+    p2 = syntax (e=(a | bb) {e}),
+    p3 = syntax (-a bb* a+ bb? {0}),
+    p4 = syntax (h:tl=a+ -eof {h}),
+    p5 = syntax ({x, y}=$(1) {x}),
+    p6 = syntax (a | bb | (a bb) {1});
+fun t (x) { x }
+var p7 = syntax (t[a] t[bb][1]),
+    p8 = syntax ([x, _]=$([1, 2]) {x});
+skip

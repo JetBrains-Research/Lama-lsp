@@ -31,6 +31,7 @@ import { IToken } from 'chevrotain';
 import { handleParseErrors } from './parse_errors';
 import { printTextDocument } from './printer_combinators/printing_visitor';
 import { updateDefaultWidth } from './printer_combinators/formatList';
+import { UNKNOWN_OPERATOR } from './precedence';
 
 // Create a connection for the server, using Node's IPC as a transport.
 // Also include all preview / proposed LSP features.
@@ -44,7 +45,7 @@ let hasWorkspaceFolderCapability = false;
 let hasDiagnosticRelatedInformationCapability = false;
 
 const symbolTables = new SymbolTables();
-const LAMA_DEFAULTS: Set<string> = new Set(['+', '-', '*', '/', ':=', ':', '!!', '&&', '==', '!=', '<=', '<', '>=', '>', '%']);
+const LAMA_DEFAULTS: Set<string> = new Set(['+', '-', '*', '/', ':=', ':', '!!', '&&', '=', '==', '!=', '<=', '<', '>=', '>', '%']);
 let LAMA_STD: Set<string>;
 let LAMA_STD_DICT: LocationDictionary = {};
 
@@ -180,7 +181,11 @@ connection.onNotification('fileRename', files => {
 // when the text document first opened or when its content has changed.
 documents.onDidChangeContent(change => {
 	const filePath = ensurePath(change.document.uri);
+	const exportsBefore = JSON.stringify(symbolTables.getExports(filePath));
 	setSymbolTable(symbolTables, filePath, change.document.getText());
+	if (JSON.stringify(symbolTables.getExports(filePath)) !== exportsBefore) {
+		updateImporters(filePath);
+	}
 	symbolTables.getST(filePath)?.imports?.forEach(importName => {
 		const importPath = findPath(importName, filePath);
 		if(fs.existsSync(importPath)) {
@@ -190,9 +195,30 @@ documents.onDidChangeContent(change => {
 	validateFile(filePath, true);
 });
 
+// The infix operators which a unit exports have changed: the units which import it, and those which import them if
+// what they export changes in turn, are parsed again, with the text of the editor if they are open
+function updateImporters(filePath: string) {
+	const pending = [filePath];
+	const done = new Set(pending);
+	while (pending.length > 0) {
+		for (const importer of [...symbolTables.importedBy[pending.pop()!] ?? []]) {
+			if (!done.has(importer)) {
+				done.add(importer);
+				const exportsBefore = JSON.stringify(symbolTables.getExports(importer));
+				const document = documents.all().find(d => ensurePath(d.uri) === importer);
+				setSymbolTable(symbolTables, importer, document?.getText());
+				if (JSON.stringify(symbolTables.getExports(importer)) !== exportsBefore) {
+					pending.push(importer);
+				}
+			}
+		}
+	}
+}
+
 function validateFile(filePath: string, alsoImported?: boolean) {
 	const diagnostics: Diagnostic[] = [];
 	checkDefinitions(filePath, diagnostics);
+	checkInfixes(filePath, diagnostics);
 	findParseErrors(filePath, diagnostics);
 	checkImports(filePath, diagnostics);
 	checkNumArgs(filePath, diagnostics);
@@ -219,6 +245,17 @@ function checkDefinitions(filePath: string, diagnostics: Diagnostic[]) {
 				};
 				diagnostics.push(diagnostic);
 			});
+		}
+	});
+}
+
+// The diagnostics of the precedence of operators; an operator which is not in scope is reported once, as "Cannot find
+// name" if it is not defined anywhere
+function checkInfixes(filePath: string, diagnostics: Diagnostic[]) {
+	const notFound = new Set(diagnostics.map(d => `${d.range.start.line}:${d.range.start.character}`));
+	symbolTables.getInfixDiagnostics(filePath)?.forEach(d => {
+		if (d.data !== UNKNOWN_OPERATOR || !notFound.has(`${d.range.start.line}:${d.range.start.character}`)) {
+			diagnostics.push(d);
 		}
 	});
 }

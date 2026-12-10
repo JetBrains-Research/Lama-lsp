@@ -1,0 +1,37 @@
+-- The table of operators follows the scopes of the definitions
+import Ostap;
+
+var a = 1, b = 2, c = 3, d = 4, x;
+
+infixl <> before + (p, q) {if (p  ==  0) then q else (((p  -  1))  <>  q) fi}
+var y = (a  <>  (b  +  c));
+infix <> at <> (p, q) {(p  -  q)}
+
+fun f (p) {
+  -- shadows <> at its own level (a definition at another level would leave the outer one there too)
+  infix <> at <> (u, v) {(u  +  v)}
+  infixr <+> before <> (u, v) {(u  -  v)}
+  var z = ((p  <>  a)  <+>  (b  <+>  (c  <>  d)));
+  fun h (q) {
+    infixl ^ after * (u, v) {(u  *  v)}
+    ((((q  ^  a)  *  (b  ^  c))  +  z)  <>  d)
+  }
+  (h (z)  <>  (a  *  b))
+}
+
+fun g (p) {
+  case p of
+    0 -> infixr ~ after + (u, v) {(u  -  v)} ((a  ~  (b  ~  c))  +  d)
+  | 1 -> infixl ~ before + (u, v) {(u  -  v)} ((a  ~  b)  ~  (c  +  d))
+  | _ -> fun (q) {infixl ~ after * (u, v) {u} ((q  ~  a)  *  (b  ~  c))} (p)
+  esac
+}
+
+(x  :=  ((a  <>  b)  <>  (c  +  d)));
+(x  :=  ((infixl # before <> (u, v) {u} ((a  #  (b  <>  c))  #  d))  +  a));
+(x  :=  if a then infixr @% after <> (u, v) {u} ((a  @%  (b  @%  c))  <>  d) else ((a  %  b)  %  c) fi);
+(x  :=  case a of
+       b -> (b  |  (c  |  d))
+     | _ -> (a  |  b)
+     esac);
+(x  :=  ((f (a)  +  g (b))  +  y))

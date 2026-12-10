@@ -2,10 +2,14 @@
 import { SymbolTable, SymbolTables } from './SymbolTable';
 import { DefaultScope as Scope, SymbolClass } from './Scope';
 import { CstNode, IToken } from 'chevrotain';
+import Tokens from './lexer';
 import { LamaParser } from './parser';
 import { DefinitionVisitor } from './def_visitor';
 import { ReferenceVisitor } from './ref_visitor';
-import { readFile, findPath } from './path-utils';
+import { readFile, findPath, findInterfacePath, findInterfaceFiles } from './path-utils';
+import { resolveInfixes, unitExports, UnitOperators } from './precedence';
+import { ExportedOperator, interfaceOperators } from './infix';
+import * as fs from 'fs';
 import { Range, Location} from 'vscode-languageserver';
 import { DiagnosticSeverity } from 'vscode-languageserver/node';
 
@@ -18,6 +22,9 @@ export function setSymbolTable(symbolTables: SymbolTables, filePath: string, inp
         const parser = new LamaParser();
         const initNode = parser.parse(input);
         symbolTables.updateParseErrors(filePath, parser.errors);
+        const infixes = resolveInfixes(initNode, unitOperators(symbolTables, filePath, new Set([filePath])));
+        symbolTables.updateExports(filePath, infixes.exports);
+        symbolTables.updateInfixDiagnostics(filePath, infixes.diagnostics);
 
         const publicScope = new Scope();
         const privateScope = new Scope(publicScope);
@@ -45,7 +52,7 @@ export function setSymbolTable(symbolTables: SymbolTables, filePath: string, inp
         }
 
         const symbolTable = new SymbolTable(publicScope);
-        symbolTable.imports = initNode.children.UIdentifier?.map((element) => (element as IToken).image);
+        symbolTable.imports = unitImports(initNode, parser.lexingResult?.tokens);
 
         symbolTables.updateLexResult(filePath, parser.lexingResult);
         symbolTables.updatePT(filePath, initNode);
@@ -65,13 +72,70 @@ export function setParseTree(symbolTables: SymbolTables, filePath: string, input
 
         const publicScope = new Scope();
         const symbolTable = new SymbolTable(publicScope);
-        symbolTable.imports = initNode.children.UIdentifier?.map((element) => (element as IToken).image);
+        symbolTable.imports = unitImports(initNode, parser.lexingResult?.tokens);
 
         symbolTables.updateLexResult(filePath, parser.lexingResult);
         symbolTables.updatePT(filePath, initNode);
         symbolTables.updateST(filePath, symbolTable);
         addImportedBy(symbolTables, filePath);
     }
+}
+
+// The units that a unit imports: those its imports name, and those which "lazy" (Lazy) and "syntax" (Ostap)
+// import implicitly, as the compiler does (Std, which every unit imports, is read from Std.i)
+function unitImports(initNode: CstNode, tokens: IToken[] | undefined): string[] {
+    const imports = initNode.children.UIdentifier?.map((element) => (element as IToken).image) ?? [];
+    for (const [keyword, unit] of [[Tokens.Lazy, 'Lazy'], [Tokens.Syntax, 'Ostap']] as const) {
+        if (!imports.includes(unit) && tokens?.some(token => token.tokenType === keyword)) {
+            imports.push(unit);
+        }
+    }
+    return imports;
+}
+
+const interfaceOperatorsCache = new Map<string, ExportedOperator[]>();
+
+// The infix operators of an interface file; the interface files do not change while the server runs
+function readInterfaceOperators(interfacePath: string): ExportedOperator[] {
+    let operators = interfaceOperatorsCache.get(interfacePath);
+    if (operators === undefined) {
+        operators = interfaceOperators(readFile(interfacePath) ?? '');
+        interfaceOperatorsCache.set(interfacePath, operators);
+    }
+    return operators;
+}
+
+// The infix operators which the units that a file imports export: Std's from its interface file; another unit's from
+// its source, which is parsed here if the server has not yet, or else from its interface file. visiting holds the units
+// whose operators are being found, against cyclic imports
+export function unitOperators(symbolTables: SymbolTables, fromPath: string, visiting: Set<string>): UnitOperators {
+    return (unit: string) => {
+        if (unit === 'Std') {
+            const stdInterface = findInterfaceFiles()[0];
+            return fs.existsSync(stdInterface) ? readInterfaceOperators(stdInterface) : undefined;
+        }
+        const modulePath = findPath(unit, fromPath);
+        const known = symbolTables.getExports(modulePath);
+        if (known !== undefined) {
+            return known;
+        }
+        if (fs.existsSync(modulePath)) {
+            if (visiting.has(modulePath)) {
+                return undefined;
+            }
+            const input = readFile(modulePath);
+            if (input === null) {
+                return undefined;
+            }
+            visiting.add(modulePath);
+            const exports = unitExports(new LamaParser().parse(input), unitOperators(symbolTables, modulePath, visiting));
+            visiting.delete(modulePath);
+            symbolTables.updateExports(modulePath, exports);
+            return exports;
+        }
+        const interfacePath = findInterfacePath(unit, fromPath);
+        return interfacePath === undefined ? undefined : readInterfaceOperators(interfacePath);
+    };
 }
 
 export function findDefScope(name: string, path: string, symbolTables: SymbolTables, scope?: Scope): Scope | undefined {
@@ -131,6 +195,9 @@ export function collectNames(path: string, symbolTables: SymbolTables, scope?: S
 export function findScopeInFile(token: any): Scope | undefined {
     const name = token.image;
     let scope = token.scope;
+    if (scope === undefined) {
+        return undefined; // a token which the definition visitor did not reach in a tree left incomplete by error recovery
+    }
     while (scope.parent !== undefined) {
         if (scope.has(name)) {
             return scope;

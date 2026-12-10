@@ -1,0 +1,8 @@
+external fun e (x);
+external fun e0 ();
+external y, z;
+public external fun pe (a, b) { a + b }
+public external pv;
+public external pv2, pv3;
+fun h () { e (y) + pe (z, pv) + e0 () }
+skip

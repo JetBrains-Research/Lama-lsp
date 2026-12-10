@@ -50,13 +50,19 @@
         },
         "variable-definition": {
             "name": "meta.variable.definition.lama",
-            "begin": "\\b(?:(var)|(public))\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(?:(var)|(public)(?:\\s+(external))?|(external))(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "storage.type.var.lama"
                 },
                 "2": {
                     "name": "storage.modifier.public.lama"
+                },
+                "3": {
+                    "name": "storage.modifier.external.lama"
+                },
+                "4": {
+                    "name": "storage.modifier.external.lama"
                 }
             },
             "end": ";",
@@ -106,20 +112,23 @@
         },
         "variable-name": {
             "name": "variable.other.lama",
-            "match": "\\b(?!(?:after|array|at|before|box|let|in|case|do|elif|else|esac|eta|false|fi|for|fun|if|import|infix|infixl|infixr|lazy|length|var|od|of|public|sexp|skip|str|string|syntax|then|true|val|var|while)\\b)([a-z][a-zA-Z_0-9]*)\\b"
+            "match": "(?<![a-zA-Z_0-9'])(?!(?:after|array|at|before|box|case|do|elif|else|esac|eta|external|false|fi|for|fun|if|import|in|infix|infixl|infixr|lazy|let|od|of|public|sexp|skip|str|syntax|then|true|val|var|while)(?![a-zA-Z_0-9']))([a-z][a-zA-Z_0-9']*)(?![a-zA-Z_0-9'])"
         },
         "function-definition": {
             "name": "meta.function.definition.lama",
-            "begin": "\\b(?:(public)\\s+)?(fun)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(?:(public)\\s+)?(?:(external)\\s+)?(fun)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "storage.modifier.public.lama"
                 },
                 "2": {
+                    "name": "storage.modifier.external.lama"
+                },
+                "3": {
                     "name": "storage.type.function.lama"
                 }
             },
-            "end": "(?<=})",
+            "end": "(?<=})|(;)",
             "patterns": [
                 {
                     "include": "#comment"
@@ -133,11 +142,16 @@
                 {
                     "include": "#function-body"
                 }
-            ]
+            ],
+            "endCaptures": {
+                "1": {
+                    "name": "punctuation.terminator.statement.lama"
+                }
+            }
         },
         "function-name": {
             "name": "entity.name.function.lama",
-            "match": "\\b(?!(?:after|array|at|before|box|let|in|case|do|elif|else|esac|eta|false|fi|for|fun|if|import|infix|infixl|infixr|lazy|length|var|od|of|public|sexp|skip|str|string|syntax|then|true|val|var|while)\\b)([a-z][a-zA-Z_0-9]*)\\b"
+            "match": "(?<![a-zA-Z_0-9'])(?!(?:after|array|at|before|box|case|do|elif|else|esac|eta|external|false|fi|for|fun|if|import|in|infix|infixl|infixr|lazy|let|od|of|public|sexp|skip|str|syntax|then|true|val|var|while)(?![a-zA-Z_0-9']))([a-z][a-zA-Z_0-9']*)(?![a-zA-Z_0-9'])"
         },
         "function-parameters-list": {
             "name": "meta.parens.lama",
@@ -188,12 +202,18 @@
         },
         "infix-definition": {
             "name": "meta.function.definition.lama",
-            "begin": "\\b(?:(public)\\s+)?(infix[lr]?)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(?:(public)\\s+(infix[lr]?)|(infix[lr])|(infix)(?=\\s*[+*/%$#@!|&^~?<>:=\\-]+\\s*(?:at|before|after)(?![a-zA-Z_0-9'])))(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "storage.modifier.public.lama"
                 },
                 "2": {
+                    "name": "storage.type.function.lama"
+                },
+                "3": {
+                    "name": "storage.type.function.lama"
+                },
+                "4": {
                     "name": "storage.type.function.lama"
                 }
             },
@@ -203,7 +223,7 @@
                     "include": "#comment"
                 },
                 {
-                    "match": "\\b(at|before|after)\\b",
+                    "match": "(?<![a-zA-Z_0-9'])(at|before|after)(?![a-zA-Z_0-9'])",
                     "captures": {
                         "1": {
                             "name": "keyword.other.lama"
@@ -239,13 +259,13 @@
         },
         "letin-expression": {
             "name": "meta.expression.let-in.lama",
-            "begin": "\\b(let)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(let)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.let.lama"
                 }
             },
-            "end": "\\b(in)\\b",
+            "end": "(?<![a-zA-Z_0-9'])(in)(?![a-zA-Z_0-9'])",
             "endCaptures": {
                 "1": {
                     "name": "keyword.control.in.lama"
@@ -299,9 +319,6 @@
                     "include": "#comment"
                 },
                 {
-                    "include": "#postfix-keyword"
-                },
-                {
                     "include": "#postfix-call-with-parameters"
                 },
                 {
@@ -318,20 +335,9 @@
                 }
             ]
         },
-        "postfix-keyword": {
-            "match": "(\\.)(length|string)\\b",
-            "captures": {
-                "1": {
-                    "name": "punctuation.seperator.property.lama"
-                },
-                "2": {
-                    "name": "keyword.other.property.lama"
-                }
-            }
-        },
         "postfix-call-with-parameters": {
             "name": "meta.function-call.lama",
-            "begin": "(?:(\\.)|\\b)(?!(?:after|array|at|before|box|let|in|case|do|elif|else|esac|eta|false|fi|for|fun|if|import|infix|infixl|infixr|lazy|length|var|od|of|public|sexp|skip|str|string|syntax|then|true|val|var|while)\\b)([a-z][a-zA-Z_0-9]*)\\b(?=\\s*\\([^*])",
+            "begin": "(?:(\\.)\\s*|(?<![a-zA-Z_0-9']))(?!(?:after|array|at|before|box|case|do|elif|else|esac|eta|external|false|fi|for|fun|if|import|in|infix|infixl|infixr|lazy|let|od|of|public|sexp|skip|str|syntax|then|true|val|var|while)(?![a-zA-Z_0-9']))([a-z][a-zA-Z_0-9']*)(?=\\s*\\((?!\\*))",
             "beginCaptures": {
                 "1": {
                     "name": "punctuation.separator.function-call.lama"
@@ -379,7 +385,7 @@
         },
         "postfix-call-without-parameters": {
             "name": "meta.function-call.lama",
-            "match": "(\\.)(?!(?:after|array|at|before|box|let|in|case|do|elif|else|esac|eta|false|fi|for|fun|if|import|infix|infixl|infixr|lazy|length|var|od|of|public|sexp|skip|str|string|syntax|then|true|val|var|while)\\b)([a-z][a-zA-Z_0-9]*)\\b",
+            "match": "(\\.)\\s*(?!(?:after|array|at|before|box|case|do|elif|else|esac|eta|external|false|fi|for|fun|if|import|in|infix|infixl|infixr|lazy|let|od|of|public|sexp|skip|str|syntax|then|true|val|var|while)(?![a-zA-Z_0-9']))([a-z][a-zA-Z_0-9']*)",
             "captures": {
                 "1": {
                     "name": "punctuation.separator.function-call.lama"
@@ -481,7 +487,7 @@
         },
         "lambda-fun": {
             "name": "meta.function.lambda.lama",
-            "begin": "\\b(fun)\\b(?=\\s*\\([^*])",
+            "begin": "(?<![a-zA-Z_0-9'])(fun)(?![a-zA-Z_0-9'])(?=\\s*\\([^*])",
             "beginCaptures": {
                 "1": {
                     "name": "storage.type.function.lama"
@@ -502,7 +508,7 @@
         },
         "lambda-infix": {
             "name": "meta.function.lambda.lama",
-            "begin": "\\b(infix)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(infix)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "storage.type.function.lama"
@@ -519,7 +525,7 @@
             ]
         },
         "skip": {
-            "match": "\\b(skip)\\b",
+            "match": "(?<![a-zA-Z_0-9'])(skip)(?![a-zA-Z_0-9'])",
             "captures": {
                 "1": {
                     "name": "keyword.control.skip.lama"
@@ -609,7 +615,7 @@
         },
         "s-expression-with-parameters": {
             "name": "meta.expression.symbolic.lama",
-            "begin": "\\b([A-Z][a-zA-Z_0-9]*)\\s*(\\()(?!\\*)",
+            "begin": "(?<![a-zA-Z_0-9'])([A-Z][a-zA-Z_0-9']*)\\s*(\\()(?!\\*)",
             "beginCaptures": {
                 "1": {
                     "name": "entity.name.type.lama"
@@ -638,7 +644,7 @@
         },
         "s-expression-without-parameters": {
             "name": "meta.expression.symbolic.lama",
-            "match": "\\b([A-Z][a-zA-Z_0-9]*)\\b",
+            "match": "(?<![a-zA-Z_0-9'])([A-Z][a-zA-Z_0-9']*)(?![a-zA-Z_0-9'])",
             "captures": {
                 "1": {
                     "name": "entity.name.type.lama"
@@ -647,13 +653,13 @@
         },
         "if-expression": {
             "name": "meta.expression.if.lama",
-            "begin": "\\b(if)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(if)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.conditional.if.lama"
                 }
             },
-            "end": "\\b(fi)\\b",
+            "end": "(?<![a-zA-Z_0-9'])(fi)(?![a-zA-Z_0-9'])",
             "endCaptures": {
                 "1": {
                     "name": "keyword.control.conditional.fi.lama"
@@ -672,13 +678,13 @@
             ]
         },
         "then-block": {
-            "begin": "\\b(then)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(then)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.conditional.then.lama"
                 }
             },
-            "end": "(?=\\b(fi)\\b)",
+            "end": "(?=(?<![a-zA-Z_0-9'])(fi)(?![a-zA-Z_0-9']))",
             "patterns": [
                 {
                     "include": "#comment"
@@ -695,13 +701,13 @@
             ]
         },
         "elif-block": {
-            "begin": "\\b(elif)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(elif)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.conditional.elif.lama"
                 }
             },
-            "end": "(?=\\b(fi)\\b)",
+            "end": "(?=(?<![a-zA-Z_0-9'])(fi)(?![a-zA-Z_0-9']))",
             "patterns": [
                 {
                     "include": "#comment"
@@ -715,13 +721,13 @@
             ]
         },
         "else-block": {
-            "begin": "\\b(else)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(else)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.conditional.else.lama"
                 }
             },
-            "end": "(?=\\b(fi)\\b)",
+            "end": "(?=(?<![a-zA-Z_0-9'])(fi)(?![a-zA-Z_0-9']))",
             "patterns": [
                 {
                     "include": "#scope-expression"
@@ -730,13 +736,13 @@
         },
         "whileDo-expression": {
             "name": "meta.expression.whileDo.lama",
-            "begin": "\\b(while)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(while)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.loop.while.lama"
                 }
             },
-            "end": "\\b(od)\\b",
+            "end": "(?<![a-zA-Z_0-9'])(od)(?![a-zA-Z_0-9'])",
             "endCaptures": {
                 "1": {
                     "name": "keyword.control.end.lama"
@@ -747,7 +753,7 @@
                     "include": "#comment"
                 },
                 {
-                    "match": "do",
+                    "match": "(?<![a-zA-Z_0-9'])do(?![a-zA-Z_0-9'])",
                     "captures": {
                         "0": {
                             "name": "keyword.control.begin.lama"
@@ -764,13 +770,13 @@
         },
         "doWhile-expression": {
             "name": "meta.expression.doWhile.lama",
-            "begin": "\\b(do)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(do)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.begin.lama"
                 }
             },
-            "end": "\\b(od)\\b",
+            "end": "(?<![a-zA-Z_0-9'])(od)(?![a-zA-Z_0-9'])",
             "endCaptures": {
                 "1": {
                     "name": "keyword.control.end.lama"
@@ -781,7 +787,7 @@
                     "include": "#comment"
                 },
                 {
-                    "match": "while",
+                    "match": "(?<![a-zA-Z_0-9'])while(?![a-zA-Z_0-9'])",
                     "captures": {
                         "0": {
                             "name": "keyword.control.loop.while.lama"
@@ -798,7 +804,7 @@
         },
         "for-expression": {
             "name": "meta.expression.for.lama",
-            "begin": "\\b(for)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(for)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.loop.for.lama"
@@ -825,13 +831,13 @@
         },
         "do-block": {
             "name": "meta.block.lama",
-            "begin": "\\b(do)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(do)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.begin.lama"
                 }
             },
-            "end": "\\b(od)\\b",
+            "end": "(?<![a-zA-Z_0-9'])(od)(?![a-zA-Z_0-9'])",
             "endCaptures": {
                 "1": {
                     "name": "keyword.control.end.lama"
@@ -845,13 +851,13 @@
         },
         "case-expression": {
             "name": "meta.expression.case.lama",
-            "begin": "\\b(case)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(case)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.case.lama"
                 }
             },
-            "end": "\\b(esac)\\b",
+            "end": "(?<![a-zA-Z_0-9'])(esac)(?![a-zA-Z_0-9'])",
             "endCaptures": {
                 "1": {
                     "name": "keyword.control.case.lama"
@@ -862,13 +868,13 @@
                     "include": "#comment"
                 },
                 {
-                    "begin": "\\b(of)\\b",
+                    "begin": "(?<![a-zA-Z_0-9'])(of)(?![a-zA-Z_0-9'])",
                     "beginCaptures": {
                         "1": {
                             "name": "keyword.control.case.lama"
                         }
                     },
-                    "end": "(?=\\b(esac)\\b)",
+                    "end": "(?=(?<![a-zA-Z_0-9'])(esac)(?![a-zA-Z_0-9']))",
                     "contentName": "meta.pattern-match.lama",
                     "patterns": [
                         {
@@ -909,7 +915,7 @@
                     "name": "keyword.operator.pattern.matching.lama"
                 }
             },
-            "end": "(?=\\||\\b(esac)\\b)",
+            "end": "(?=\\||(?<![a-zA-Z_0-9'])(esac)(?![a-zA-Z_0-9']))",
             "patterns": [
                 {
                     "include": "#scope-expression"
@@ -917,7 +923,7 @@
             ]
         },
         "lazy-expression": {
-            "begin": "\\b(lazy)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(lazy)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.lazy.lama"
@@ -938,7 +944,7 @@
             ]
         },
         "eta-expression": {
-            "begin": "\\b(eta)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(eta)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.eta.lama"
@@ -1000,7 +1006,7 @@
         },
         "syntax-expression": {
             "name": "meta.expression.syntax.lama",
-            "begin": "\\b(syntax)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(syntax)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.syntax.lama"
@@ -1110,6 +1116,10 @@
                     "include": "#pattern-equal"
                 },
                 {
+                    "match": "=(?![+*/%$#@!|&^~?<>:=\\-])|=(?=\\$\\()",
+                    "name": "keyword.operator.assignment.lama"
+                },
+                {
                     "include": "#syntax-primary"
                 },
                 {
@@ -1123,8 +1133,8 @@
             ]
         },
         "pattern-equal": {
-            "begin": "\\b(#pattern)\\b",
-            "end": "\\b(=)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(#pattern)(?![a-zA-Z_0-9'])",
+            "end": "(?<![a-zA-Z_0-9'])(=)(?![a-zA-Z_0-9'])",
             "endCaptures": {
                 "1": {
                     "name": "keyword.operator.assignment.lama"
@@ -1254,7 +1264,7 @@
         },
         "s-expression-pattern-with-parameters": {
             "name": "meta.expression.symbolic.pattern.lama",
-            "begin": "\\b([A-Z][a-zA-Z_0-9]*)\\s*(\\()(?!\\*)",
+            "begin": "(?<![a-zA-Z_0-9'])([A-Z][a-zA-Z_0-9']*)\\s*(\\()(?!\\*)",
             "beginCaptures": {
                 "1": {
                     "name": "entity.name.type.lama"
@@ -1283,7 +1293,7 @@
         },
         "s-expression-pattern-without-parameters": {
             "name": "meta.expression.symbolic.lama",
-            "match": "\\b([A-Z][a-zA-Z_0-9]*)\\b",
+            "match": "(?<![a-zA-Z_0-9'])([A-Z][a-zA-Z_0-9']*)(?![a-zA-Z_0-9'])",
             "captures": {
                 "1": {
                     "name": "entity.name.type.lama"
@@ -1344,7 +1354,7 @@
         },
         "hash-pattern": {
             "name": "entity.name.type.lama",
-            "match": "(#)\\s*(box|val|str|array|sexp|fun)\\b"
+            "match": "(#)\\s*(box|val|str|array|sexp|fun)(?![a-zA-Z_0-9'])"
         },
         "parentheses-pattern": {
             "name": "meta.parens.lama",
@@ -1370,7 +1380,7 @@
             ]
         },
         "as-pattern": {
-            "begin": "\\b(?!(?:after|array|at|before|box|let|in|case|do|elif|else|esac|eta|false|fi|for|fun|if|import|infix|infixl|infixr|lazy|length|var|od|of|public|sexp|skip|str|string|syntax|then|true|val|var|while)\\b)([a-z][a-zA-Z_0-9]*)\\s*(@)",
+            "begin": "(?<![a-zA-Z_0-9'])(?!(?:after|array|at|before|box|case|do|elif|else|esac|eta|external|false|fi|for|fun|if|import|in|infix|infixl|infixr|lazy|let|od|of|public|sexp|skip|str|syntax|then|true|val|var|while)(?![a-zA-Z_0-9']))([a-z][a-zA-Z_0-9']*)\\s*(@)",
             "end": "(?=.|$)",
             "applyEndPatternLast": 1,
             "beginCaptures": {
@@ -1395,7 +1405,7 @@
         },
         "name-pattern": {
             "name": "variable.parameter.np.lama",
-            "match": "\\b(?!(?:after|array|at|before|box|let|in|case|do|elif|else|esac|eta|false|fi|for|fun|if|import|infix|infixl|infixr|lazy|length|var|od|of|public|sexp|skip|str|string|syntax|then|true|val|var|while)\\b)([a-z][a-zA-Z_0-9]*)\\b"
+            "match": "(?<![a-zA-Z_0-9'])(?!(?:after|array|at|before|box|case|do|elif|else|esac|eta|external|false|fi|for|fun|if|import|in|infix|infixl|infixr|lazy|let|od|of|public|sexp|skip|str|syntax|then|true|val|var|while)(?![a-zA-Z_0-9']))([a-z][a-zA-Z_0-9']*)(?![a-zA-Z_0-9'])"
         },
         "type-pattern": {
             "patterns": [
@@ -1465,7 +1475,7 @@
         },
         "type-s-expression-pattern-with-parameters": {
             "name": "meta.expression.symbolic.pattern.lama",
-            "begin": "\\b([A-Z][a-zA-Z_0-9]*)\\s*(\\()(?!\\*)",
+            "begin": "(?<![a-zA-Z_0-9'])([A-Z][a-zA-Z_0-9']*)\\s*(\\()(?!\\*)",
             "beginCaptures": {
                 "1": {
                     "name": "entity.name.type.lama"
@@ -1491,7 +1501,7 @@
         },
         "type-s-expression-pattern-without-parameters": {
             "name": "meta.expression.symbolic.lama",
-            "match": "\\b([A-Z][a-zA-Z_0-9]*)\\b",
+            "match": "(?<![a-zA-Z_0-9'])([A-Z][a-zA-Z_0-9']*)(?![a-zA-Z_0-9'])",
             "captures": {
                 "1": {
                     "name": "entity.name.type.lama"
@@ -1546,7 +1556,7 @@
         },
         "type-hash-pattern": {
             "name": "entity.name.type.lama",
-            "match": "(#)\\s*(box|val|str|array|sexp|fun|int|char|boolean)\\b"
+            "match": "(#)\\s*(box|val|str|array|sexp|fun|int|char|boolean)(?![a-zA-Z_0-9'])"
         },
         "type-parentheses-pattern": {
             "name": "meta.parens.lama",
@@ -1569,7 +1579,7 @@
             ]
         },
         "type-as-pattern": {
-            "begin": "\\b(?!(?:after|array|at|before|box|let|in|case|do|elif|else|esac|eta|false|fi|for|fun|if|import|infix|infixl|infixr|lazy|length|var|od|of|public|sexp|skip|str|string|syntax|then|true|val|var|while)\\b)([a-z][a-zA-Z_0-9]*)\\s*(@)",
+            "begin": "(?<![a-zA-Z_0-9'])(?!(?:after|array|at|before|box|case|do|elif|else|esac|eta|external|false|fi|for|fun|if|import|in|infix|infixl|infixr|lazy|let|od|of|public|sexp|skip|str|syntax|then|true|val|var|while)(?![a-zA-Z_0-9']))([a-z][a-zA-Z_0-9']*)\\s*(@)",
             "end": "(?=.|$)",
             "applyEndPatternLast": 1,
             "beginCaptures": {
@@ -1591,7 +1601,7 @@
         },
         "type-name-pattern": {
             "name": "variable.parameter.lama",
-            "match": "\\b(?!(?:after|array|at|before|box|let|in|case|do|elif|else|esac|eta|false|fi|for|fun|if|import|infix|infixl|infixr|lazy|length|var|od|of|public|sexp|skip|str|string|syntax|then|true|val|var|while)\\b)([a-z][a-zA-Z_0-9]*)\\b"
+            "match": "(?<![a-zA-Z_0-9'])(?!(?:after|array|at|before|box|case|do|elif|else|esac|eta|external|false|fi|for|fun|if|import|in|infix|infixl|infixr|lazy|let|od|of|public|sexp|skip|str|syntax|then|true|val|var|while)(?![a-zA-Z_0-9']))([a-z][a-zA-Z_0-9']*)(?![a-zA-Z_0-9'])"
         },
         "docblock": {
             "patterns": [
@@ -1613,7 +1623,7 @@
                     }
                 },
                 {
-                    "match": "((@)deprecated)\\b",
+                    "match": "((@)deprecated)(?![a-zA-Z_0-9'])",
                     "captures": {
                         "1": {
                             "name": "keyword.other.documentation.deprecated.lama"
@@ -1624,7 +1634,7 @@
                     }
                 },
                 {
-                    "match": "((@)param)\\s+([a-z][a-zA-Z_0-9]*)",
+                    "match": "((@)param)\\s+([a-z][a-zA-Z_0-9']*)",
                     "captures": {
                         "1": {
                             "name": "keyword.other.documentation.param.lama"
@@ -1639,7 +1649,7 @@
                 },
                 {
                     "comment": "Left for compatibility with OcamlDoc",
-                    "match": "((@)(?:raise|throw|exception))\\s+([A-Z][a-zA-Z_0-9]*)",
+                    "match": "((@)(?:raise|throw|exception))\\s+([A-Z][a-zA-Z_0-9']*)",
                     "captures": {
                         "1": {
                             "name": "keyword.other.documentation.raise.lama"
@@ -1667,7 +1677,7 @@
                     }
                 },
                 {
-                    "match": "((@)since)\\b",
+                    "match": "((@)since)(?![a-zA-Z_0-9'])",
                     "captures": {
                         "1": {
                             "name": "keyword.other.documentation.since.lama"
@@ -1678,7 +1688,7 @@
                     }
                 },
                 {
-                    "match": "((@)before)\\b",
+                    "match": "((@)before)(?![a-zA-Z_0-9'])",
                     "captures": {
                         "1": {
                             "name": "keyword.other.documentation.before.lama"
@@ -1706,7 +1716,7 @@
         },
         "typedef-line": {
             "name": "meta.type.declaration.lama",
-            "begin": "(@)type\\b",
+            "begin": "(@)type(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "0": {
                     "name": "keyword.other.documentation.type.lama"
@@ -1737,7 +1747,7 @@
         },
         "typedef-block": {
             "name": "meta.type.declaration.lama",
-            "begin": "(@)type\\b",
+            "begin": "(@)type(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "0": {
                     "name": "keyword.other.documentation.type.lama"
@@ -1766,7 +1776,7 @@
                 }
             ]
         },
-        "comment": {
+        "block-comment": {
             "patterns": [
                 {
                     "name": "comment.block.empty.lama",
@@ -1796,7 +1806,7 @@
                     },
                     "patterns": [
                         {
-                            "include": "#comment"
+                            "include": "#block-comment"
                         },
                         {
                             "include": "#docblock"
@@ -1819,9 +1829,16 @@
                     },
                     "patterns": [
                         {
-                            "include": "#comment"
+                            "include": "#block-comment"
                         }
                     ]
+                }
+            ]
+        },
+        "comment": {
+            "patterns": [
+                {
+                    "include": "#block-comment"
                 },
                 {
                     "name": "comment.line.double-dash.lama",
@@ -1845,7 +1862,7 @@
         },
         "import": {
             "name": "meta.import.lama",
-            "begin": "\\b(import)\\b",
+            "begin": "(?<![a-zA-Z_0-9'])(import)(?![a-zA-Z_0-9'])",
             "beginCaptures": {
                 "1": {
                     "name": "keyword.control.import.lama"
@@ -1863,11 +1880,14 @@
                 },
                 {
                     "include": "#module-name"
+                },
+                {
+                    "include": "#punctuation-comma"
                 }
             ]
         },
         "module-name": {
-            "match": "\\b([A-Z][a-zA-Z_0-9]*)\\b",
+            "match": "(?<![a-zA-Z_0-9'])([A-Z][a-zA-Z_0-9']*)(?![a-zA-Z_0-9'])",
             "captures": {
                 "0": {
                     "name": "entity.name.type.module.lama"
@@ -1890,12 +1910,8 @@
             },
             "patterns": [
                 {
-                    "name": "invalid.illegal.newline.lama",
-                    "match": "(?:[^\"]|\"\")*$"
-                },
-                {
                     "name": "constant.character.escape.lama",
-                    "match": "\\\\[tn]|\"\""
+                    "match": "\\\\[tnr]|\"\""
                 }
             ]
         },
@@ -1923,7 +1939,7 @@
         },
         "boolean": {
             "name": "constant.language.boolean.lama",
-            "match": "\\b(true|false)\\b"
+            "match": "(?<![a-zA-Z_0-9'])(true|false)(?![a-zA-Z_0-9'])"
         },
         "unary-operator": {
             "name": "keyword.operator.lama",
@@ -1946,7 +1962,7 @@
         },
         "binary-operator-default": {
             "name": "keyword.operator.lama",
-            "match": "(?:(:=)|(:)|(!!|&&)|(==|!=|<=|<|>=|>)|([+\\-*/%]))(?![+*/%$#@!|&^~?<>:=\\-])",
+            "match": "(?:(:=)|(:)|(!!|&&)|(==|!=|<=|<|>=|>|=)|([+\\-*/%]))(?:(?![+*/%$#@!|&^~?<>:=\\-])|(?=-[a-zA-Z0-9_(\\[{\"']))",
             "captures": {
                 "1": {
                     "name": "keyword.operator.assignment.lama"
@@ -1967,7 +1983,7 @@
         },
         "binary-operator-custom": {
             "name": "keyword.operator.custom.lama",
-            "match": "[+*/%$#@!|&^~?<>:=\\-]+"
+            "match": "[+*/%$#@!|&^~?<>:=\\-]+?(?=-[a-zA-Z0-9_(\\[{\"'])|[+*/%$#@!|&^~?<>:=\\-]+"
         },
         "punctuation-comma": {
             "name": "punctuation.separator.comma.lama",

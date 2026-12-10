@@ -1,0 +1,10 @@
+var n = 0;
+do var x = n; n := n + 1 while x < 3 od;
+do while n < 5 do n := n + 1 od while n < 3 od;
+do n := n + 1 while n < 10 od;
+do var x = n; while x < 0 od;
+do var x = n; var y = x; while x < y od;
+for var i; i := 0, i < 3, i := i + 1 do write (i) od;
+for skip, n < 12, n := n + 1 do skip od;
+while n > 0 do var t = 1; n := n - t od;
+write (n)

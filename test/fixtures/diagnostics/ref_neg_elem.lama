@@ -1,0 +1,4 @@
+-- lamac: the left side of ":=" is not a reference (at 4:1)
+var a = 1, b = 2, c = 3, x, y, s = [1, 2];
+fun f (p) {p}
+-s[0] := 5

@@ -1,0 +1,13 @@
+-- A unit which exports operators relative to built-in, imported and local ones
+import List;
+
+infixl ** before * (p, q) {p * q}
+public infixr *** before ** (p, q) {p ** q}
+public infix ==== at +++ (p, q) {p == q}
+public infixl <|> after && (p, q) {p && q}
+public infix <||> at <|> (p, q) {p !! q}
+infixr >< after <|> (p, q) {p}
+public infixl ><> after >< (p, q) {p}
+public infixr ::: before : (p, q) {p : q}
+
+public fun opsUnit () {0}

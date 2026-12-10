@@ -1,0 +1,1 @@
+4:1-4:7 warning: the compiler may take what follows "lazy x" into its operand, or not, depending on the context: write "(lazy x) ..." or "lazy (x ...)"

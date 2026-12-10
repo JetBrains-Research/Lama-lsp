@@ -1,0 +1,5 @@
+-- lamac: accepted
+var a = 1, b = 2, c = 3, x, y, s = [1, 2];
+fun f (p) {p}
+infixl +- before + (p, q) {p}
+x := a +- b

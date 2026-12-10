@@ -1,0 +1,10 @@
+-- lamac: accepted
+var a = 1, b = 2, c = 3, x, y, s = [1, 2];
+fun f (p) {p}
+if a then x else s[0] fi := 5;
+(skip; x) := 3;
+case a of 1 -> x | _ -> s[1] esac := 2;
+(var z; z) := 4;
+-1[0] := 5;
+(let z = 1 in x) := 6;
+s[0] := s[1] := 7

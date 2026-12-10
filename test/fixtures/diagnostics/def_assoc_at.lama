@@ -1,0 +1,5 @@
+-- lamac: associativity for infix "+++" can not be specified (it is inherited from that for "+") (at 4:8)
+var a = 1, b = 2, c = 3, x, y, s = [1, 2];
+fun f (p) {p}
+infixl +++ at + (p, q) {p}
+x

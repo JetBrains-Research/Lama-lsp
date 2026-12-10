@@ -8,11 +8,12 @@ import type {
   BasicExpressionCstChildren, PostfixCallCstChildren, PostfixExpressionCstChildren, PrimaryCstChildren, ArrayExpressionCstChildren,
   ListExpressionBodyCstChildren, SymbolExpressionCstChildren, IfExpressionCstChildren, ElsePartCstChildren, WhileDoExpressionCstChildren,
   DoWhileExpressionCstChildren, ForExpressionCstChildren, CaseExpressionCstChildren, LazyExpressionCstChildren, EtaExpressionCstChildren,
-  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, PostfixCstChildren,
+  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, SyntaxArgumentsCstChildren, PostfixCstChildren,
   PostfixIndexCstChildren, PatternCstChildren, SimplePatternCstChildren, SExprPatternCstChildren, ArrayPatternCstChildren, ListPatternCstChildren,
   AsPatternCstChildren, CaseBranchPrefixCstChildren, CurlyScopeExpressionCstChildren, LetInExpressionCstChildren
 } from '../lama_cst';
 import { DocumentUri } from 'vscode-languageserver-textdocument';
+import { flattenInfix, ResolvedBasicExpressionCstChildren } from '../precedence';
 
 export function printTextDocument(initNode: CstNode, filePath: string, comments: IToken[] | undefined): string {
 	const printingVisitor = new PrintingVisitor(filePath, prepareComments(comments));
@@ -104,14 +105,16 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
   }
 
 	compilationUnit(ctx: CompilationUnitCstChildren) {
-		if (ctx.UIdentifier) {
-      let formatList = F.b(F.bs(F.st('import'), 
-                                F.st(ctx.UIdentifier[0].image)),
-                           F.st(';'));
-			for (let i = 1; i < ctx.UIdentifier.length; i++) {
-        formatList = F.ab(formatList, F.b(F.bs(F.st('import'), 
-                                               F.st(ctx.UIdentifier[i].image)),
-                                          F.st(';')));
+		if (ctx.Import && ctx.UIdentifier) {
+      // an import can list several units: "import A, B;"
+      const imports = ctx.Import.map((imp, i) => {
+        const next = ctx.Import?.[i + 1]?.startOffset ?? Infinity;
+        const units = ctx.UIdentifier?.filter(u => u.startOffset > imp.startOffset && u.startOffset < next) ?? [];
+        return F.b(F.bs(F.st('import'), F.st(units.map(u => u.image).join(', '))), F.st(';'));
+      });
+      let formatList = imports[0];
+			for (let i = 1; i < imports.length; i++) {
+        formatList = F.ab(formatList, imports[i]);
 			}
       return F.abb(formatList, this.visit(ctx.scopeExpression[0]));
 		} 
@@ -157,11 +160,18 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
   functionDefinition(ctx: FunctionDefinitionCstChildren) {
     let funFList = F.initial;
     if(ctx.Public) {
-      funFList = F.st('public ');
+      funFList = F.st(ctx.External ? 'public external ' : 'public ');
+    }
+    else if(ctx.External) {
+      funFList = F.st('external ');
     }
     const funName = ctx.LIdentifier[0].image;
     funFList = F.bs(F.b(funFList, F.st('fun')), F.st(funName));
     const argFList = F.b(F.b(F.st('('), this.visit(ctx.functionArguments[0])), F.st(')'));
+    if(!ctx.functionBody) {
+      // an external function: "external fun f (x);"
+      return F.b(F.bs(funFList, argFList), F.st(';'));
+    }
     funFList = F.bs(F.bs(funFList, argFList), F.st('{'));
     const scopeFList = this.visit(ctx.functionBody[0]);
     return F.ab(F.ab(funFList, F.sr(3, scopeFList)), F.st('}'));
@@ -204,8 +214,11 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
     if (ctx.Var) {
       varFList = F.st('var ');
     }
+    else if (ctx.Public) {
+      varFList = F.st(ctx.External ? 'public external ' : 'public ');
+    }
     else {
-      varFList = F.st('public ');
+      varFList = F.st('external ');
     }
 
     const expVariables:string[] = [];
@@ -356,15 +369,17 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
     return F.initial;
   }
 
-  basicExpression(ctx: BasicExpressionCstChildren) {
-    const bexpFList = this.visit(ctx.postfixExpression[0]);
-    if (ctx.Operator) {
+  // printed as the operands and the operators are in the text: the tree of the operators changes nothing here
+  basicExpression(ctx: ResolvedBasicExpressionCstChildren) {
+    const { operands, operators } = flattenInfix(ctx);
+    const bexpFList = this.visit(operands[0]);
+    if (operators.length > 0) {
       let lineExpression = bexpFList;
       let columnExpression = bexpFList;
-      for (let i = 0; i < ctx.Operator.length; i++) {
-        const postFList = this.visit(ctx.postfixExpression[i+1]);
-        lineExpression = F.cf(F.bs(lineExpression, F.st(ctx.Operator[i].image + ' ')), postFList, 0);
-        columnExpression = F.ab(F.bs(columnExpression, F.st(ctx.Operator[i].image)), postFList);
+      for (let i = 0; i < operators.length; i++) {
+        const postFList = this.visit(operands[i+1]);
+        lineExpression = F.cf(F.bs(lineExpression, F.st(operators[i].image + ' ')), postFList, 0);
+        columnExpression = F.ab(F.bs(columnExpression, F.st(operators[i].image)), postFList);
       }
       return F.choose(lineExpression, columnExpression);
     }
@@ -622,11 +637,11 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
   }
 
   lazyExpression(ctx: LazyExpressionCstChildren) {
-    return F.cf(F.st('lazy '), this.visit(ctx.basicExpression[0]), 0);
+    return F.cf(F.st(ctx.Minus ? 'lazy -' : 'lazy '), this.visit(ctx.primary[0]), 0);
   }
 
   etaExpression(ctx: EtaExpressionCstChildren) {
-    return F.cf(F.st('eta '), this.visit(ctx.basicExpression[0]), 0);
+    return F.cf(F.st(ctx.Minus ? 'eta -' : 'eta '), this.visit(ctx.primary[0]), 0);
   }
 
   syntaxExpression(ctx: SyntaxExpressionCstChildren) {
@@ -676,15 +691,17 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
   }
 
   syntaxPrimary(ctx: SyntaxPrimaryCstChildren) {
-    if(ctx.LIdentifier && ctx.expression) {
-      //WARNING: only one []. doesn't work for [][][] 
-      return F.b(F.b(F.b(F.st(ctx.LIdentifier[0].image), F.st('[')), chooseLineColumn(ctx.expression.map(e => this.visit(e)))), F.st(']'));
-    }
-    else if(ctx.LIdentifier) {
-      return F.st(ctx.LIdentifier[0].image);
+    if(ctx.LIdentifier) {
+      let primFList = F.st(ctx.LIdentifier[0].image);
+      ctx.syntaxArguments?.forEach(args => { primFList = F.b(primFList, this.visit(args)); });
+      return primFList;
     }
     else if(ctx.syntaxSeq) {
-      return F.b(F.b(F.st('('), this.visit(ctx.syntaxSeq[0])), F.st(')'));
+      let altFList = this.visit(ctx.syntaxSeq[0]);
+      for (let i = 1; i < ctx.syntaxSeq.length; i++) {
+        altFList = F.bs(F.bs(altFList, F.st('|')), this.visit(ctx.syntaxSeq[i]));
+      }
+      return F.b(F.b(F.st('('), altFList), F.st(')'));
     }
     else if(ctx.Dollar && ctx.expression) {
       return F.b(F.b(F.b(F.st('$'), F.st('(')), this.visit(ctx.expression[0])), F.st(')'));
@@ -692,14 +709,15 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
     return F.initial;
   }
 
+  syntaxArguments(ctx: SyntaxArgumentsCstChildren) {
+    if(ctx.expression) {
+      return F.b(F.b(F.st('['), chooseLineColumn(ctx.expression.map(e => this.visit(e)))), F.st(']'));
+    }
+    return F.st('[]');
+  }
+
   postfix(ctx: PostfixCstChildren) {
-    if(ctx.Length) {
-      return F.st('.length');
-    }
-    else if(ctx.String) {
-      return F.st('.string');
-    }
-    else if(ctx.postfixCall && !ctx.LIdentifier) {
+    if(ctx.postfixCall && !ctx.LIdentifier) {
       return this.visit(ctx.postfixCall[0]);
     }
     else if(ctx.postfixIndex) {
@@ -753,7 +771,7 @@ export class PrintingVisitor extends BaseLamaVisitor implements ICstNodeVisitor<
       return this.visit(ctx.asPattern[0]);
     }
     else if(ctx.DecimalLiteral) {
-      return F.st(ctx.DecimalLiteral[0].image);
+      return F.st((ctx.Minus ? '-' : '') + ctx.DecimalLiteral[0].image);
     }
     else if(ctx.StringLiteral) {
       return F.st(ctx.StringLiteral[0].image);

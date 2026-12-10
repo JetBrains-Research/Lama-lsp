@@ -1,5 +1,7 @@
 import { CstNode, ILexingResult, IRecognitionException } from 'chevrotain';
 import { DefaultScope as Scope} from './Scope';
+import { ExportedOperator } from './infix';
+import { Diagnostic } from 'vscode-languageserver';
 
 export class SymbolTable {
   public imports: string[];
@@ -33,12 +35,24 @@ export class SymbolTables {
     [uri: string]: IRecognitionException[]; 
   };
 
+  // the infix operators which each unit exports (see precedence.ts), also for the units which are not open
+  private readonly exports: {
+    [uri: string]: ExportedOperator[];
+  };
+
+  // the diagnostics about infix expressions and definitions (see precedence.ts)
+  private readonly infixDiagnostics: {
+    [uri: string]: Diagnostic[];
+  };
+
   constructor () {
     this.symbolTables = {};
     this.parseTrees = {};
     this.importedBy = {};
     this.lexResult = {};
     this.parseErrors = {};
+    this.exports = {};
+    this.infixDiagnostics = {};
   }
 
   public updateST (uri: string, symbolTable: SymbolTable): void {
@@ -77,6 +91,22 @@ export class SymbolTables {
 
   public getParseErrors (uri: string): IRecognitionException[] | undefined {
     return this.parseErrors[uri];
+  }
+
+  public updateExports (uri: string, exports: ExportedOperator[]): void {
+    this.exports[uri] = exports;
+  }
+
+  public getExports (uri: string): ExportedOperator[] | undefined {
+    return this.exports[uri];
+  }
+
+  public updateInfixDiagnostics (uri: string, diagnostics: Diagnostic[]): void {
+    this.infixDiagnostics[uri] = diagnostics;
+  }
+
+  public getInfixDiagnostics (uri: string): Diagnostic[] | undefined {
+    return this.infixDiagnostics[uri];
   }
 
   public getSymbolTables (): {[uri: string]: SymbolTable} {

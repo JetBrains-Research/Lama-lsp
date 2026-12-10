@@ -7,11 +7,12 @@ import type {
   BasicExpressionCstChildren, PostfixCallCstChildren, PostfixExpressionCstChildren, PrimaryCstChildren, ArrayExpressionCstChildren,
   ListExpressionBodyCstChildren, SymbolExpressionCstChildren, IfExpressionCstChildren, ElsePartCstChildren, WhileDoExpressionCstChildren,
   DoWhileExpressionCstChildren, ForExpressionCstChildren, CaseExpressionCstChildren, LazyExpressionCstChildren, EtaExpressionCstChildren,
-  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, PostfixCstChildren,
+  SyntaxBindingCstChildren, SyntaxExpressionCstChildren, SyntaxSeqCstChildren, SyntaxPostfixCstChildren, SyntaxPrimaryCstChildren, SyntaxArgumentsCstChildren, PostfixCstChildren,
   PostfixIndexCstChildren, PatternCstChildren, SimplePatternCstChildren, SExprPatternCstChildren, ArrayPatternCstChildren, ListPatternCstChildren,
   AsPatternCstChildren, CaseBranchPrefixCstChildren, CurlyScopeExpressionCstChildren, LetInExpressionCstChildren
 } from './lama_cst';
 import { DocumentUri } from 'vscode-languageserver-textdocument';
+import { flattenInfix, ResolvedBasicExpressionCstChildren } from './precedence';
 
 export function formatTextDocument(initNode: CstNode, filePath: string, comments: IToken[] | undefined): string {
 	const formatterVisitor = new FormatterVisitor(filePath, prepareComments(comments));
@@ -103,9 +104,15 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
     if(ctx.Public) {
       formattedText += "public ";
     }
+    if(ctx.External) {
+      formattedText += "external ";
+    }
     const funName = ctx.LIdentifier[0].image;
-    formattedText += `fun ${funName} (${this.visit(ctx.functionArguments[0], " ".repeat(6+funName.length))}) `;
-    formattedText += "{\n" + indent+"\t" + this.visit(ctx.functionBody[0], indent+"\t") + "\n" + indent + "}";
+    formattedText += `fun ${funName} (${this.visit(ctx.functionArguments[0], " ".repeat(6+funName.length))})`;
+    if(!ctx.functionBody) {
+      return formattedText + ";";
+    }
+    formattedText += " {\n" + indent+"\t" + this.visit(ctx.functionBody[0], indent+"\t") + "\n" + indent + "}";
     return formattedText;
   }
 
@@ -138,8 +145,8 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
       indent += "    ";
     }
     else {
-      formattedText += "public ";
-      indent += "       ";
+      formattedText += ctx.Public ? (ctx.External ? "public external " : "public ") : "external ";
+      indent += " ".repeat(formattedText.length);
     }
     // formattedText += ctx.variableDefinitionItem.map(vdef => this.visit(vdef,indent)).join(",\n" + indent);
     const expVariables:string[] = [];
@@ -185,13 +192,12 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
     return "";
   }
 
-  basicExpression(ctx: BasicExpressionCstChildren, indent: string) {
-    let formattedText = this.visit(ctx.postfixExpression[0], indent);
-    if (ctx.Operator) {
-      for (let i = 0; i < ctx.Operator.length; i++) {
-        const opName = ctx.Operator[i].image;
-        formattedText += " " + opName + " " + this.visit(ctx.postfixExpression[i+1], indent + " ".repeat(formattedText.length+2+opName.length));
-      }
+  basicExpression(ctx: ResolvedBasicExpressionCstChildren, indent: string) {
+    const { operands, operators } = flattenInfix(ctx);
+    let formattedText = this.visit(operands[0], indent);
+    for (let i = 0; i < operators.length; i++) {
+      const opName = operators[i].image;
+      formattedText += " " + opName + " " + this.visit(operands[i+1], indent + " ".repeat(formattedText.length+2+opName.length));
     }
     return formattedText;
   }
@@ -351,11 +357,11 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
   }
 
   lazyExpression(ctx: LazyExpressionCstChildren, indent: string) {
-    return `lazy ${this.visit(ctx.basicExpression[0], indent)}`;
+    return `lazy ${ctx.Minus ? '-' : ''}${this.visit(ctx.primary[0], indent)}`;
   }
 
   etaExpression(ctx: EtaExpressionCstChildren, indent: string) {
-    return `eta ${this.visit(ctx.basicExpression[0], indent)}`;
+    return `eta ${ctx.Minus ? '-' : ''}${this.visit(ctx.primary[0], indent)}`;
   }
 
   syntaxExpression(ctx: SyntaxExpressionCstChildren, indent: string) {
@@ -392,15 +398,11 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
   }
 
   syntaxPrimary(ctx: SyntaxPrimaryCstChildren, indent: string) {
-    if(ctx.LIdentifier && ctx.expression) {
-      //WARNING: only one []. doesn't work for [][][] 
-      return `${ctx.LIdentifier[0].image}[${ctx.expression.map(e => this.visit(e, indent)).join(", ")}]`;
-    }
-    else if(ctx.LIdentifier) {
-      return ctx.LIdentifier[0].image;
+    if(ctx.LIdentifier) {
+      return ctx.LIdentifier[0].image + (ctx.syntaxArguments ?? []).map(args => this.visit(args, indent)).join("");
     }
     else if(ctx.syntaxSeq) {
-      return `(${this.visit(ctx.syntaxSeq[0], indent)})`;
+      return `(${ctx.syntaxSeq.map(seq => this.visit(seq, indent)).join(" | ")})`;
     }
     else if(ctx.Dollar && ctx.expression) {
       return `$(${this.visit(ctx.expression[0], indent)})`;
@@ -408,14 +410,12 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
     return "";
   }
 
+  syntaxArguments(ctx: SyntaxArgumentsCstChildren, indent: string) {
+    return `[${(ctx.expression ?? []).map(e => this.visit(e, indent)).join(", ")}]`;
+  }
+
   postfix(ctx: PostfixCstChildren, indent: string) {
-    if(ctx.Length) {
-      return ".length";
-    }
-    else if(ctx.String) {
-      return ".string";
-    }
-    else if(ctx.postfixCall && !ctx.LIdentifier) {
+    if(ctx.postfixCall && !ctx.LIdentifier) {
       return this.visit(ctx.postfixCall[0], indent);
     }
     else if(ctx.postfixIndex) {
@@ -463,7 +463,7 @@ export class FormatterVisitor extends BaseLamaVisitor implements ICstNodeVisitor
       return this.visit(ctx.asPattern[0], "");
     }
     else if(ctx.DecimalLiteral) {
-      return ctx.DecimalLiteral[0].image;
+      return (ctx.Minus ? "-" : "") + ctx.DecimalLiteral[0].image;
     }
     else if(ctx.StringLiteral) {
       return ctx.StringLiteral[0].image;

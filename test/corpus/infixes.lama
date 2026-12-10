@@ -1,0 +1,12 @@
+infix +++ at + (a, b) { a + b }
+infixr <+> before + (a, b) { a * b }
+infix === after == (a, b) { a == b }
+public infixl *** after * (x, y) { x * y }
+infixl ++ before <+> ([a], [b]) { a + b }
+fun f () {
+  infix <?> at <+> (a, b) { a - b }
+  1 <?> 2
+}
+var p = infix +, q = infix +++, r = infix :;
+write (1 +++ 2 <+> 3 === 4 *** 5 + f () + p (1, 2) + q (1, 2));
+write ([1] ++ [2])
